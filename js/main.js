@@ -1,13 +1,13 @@
 // RX Mapper app controller: state, sidebar, venue panel, modes, and edit/view toggle.
-import { createStore } from './store/store.js';
-import { createMap } from './ui/map.js';
-import { renderUserArea, openAuthModal } from './ui/auth.js';
-import { openAdminModal } from './ui/admin.js';
-import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js';
-import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js';
-import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js';
-import { createCourseMode } from './course/course-mode.js';
-import { createExportMode } from './export/export-mode.js';
+import { createStore } from './store/store.js?v=202611292340';
+import { createMap } from './ui/map.js?v=202611292340';
+import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611292340';
+import { openAdminModal } from './ui/admin.js?v=202611292340';
+import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611292340';
+import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611292340';
+import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611292340';
+import { createCourseMode } from './course/course-mode.js?v=202611292340';
+import { createExportMode } from './export/export-mode.js?v=202611292340';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },

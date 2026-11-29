@@ -58,6 +58,16 @@ custom    lat, lng, label, color
 6. **Authentication → Settings → Authorized domains:** add `kvance140.github.io`.
 7. Sign up on the site, then make yourself admin. In **Firestore → Data → users → (your account)**, set `status` to `approved` and `role` to `admin`. After that, approve everyone else from inside the app.
 
+## Releasing changes
+
+Before committing app changes, run:
+
+```
+python tools/stamp-version.py
+```
+
+It adds a version (`?v=...`) to every local JS/CSS link, so browsers never mix old cached files with new ones after a deploy.
+
 ## Run locally
 
 Any static file server works. For example, from this folder:

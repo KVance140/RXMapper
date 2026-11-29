@@ -1,8 +1,8 @@
 // Leaflet map: satellite imagery, venue outlines, and the editable venue rectangle.
 /* global L */
-import { DEFAULT_VIEW } from '../config.js';
-import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds } from '../lib/geo.js';
-import { getUnits, onUnitsChange, formatLength } from '../lib/units.js';
+import { DEFAULT_VIEW } from '../config.js?v=202611292340';
+import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds } from '../lib/geo.js?v=202611292340';
+import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611292340';
 
 const ESRI_ATTR = 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
 
