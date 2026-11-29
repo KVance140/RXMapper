@@ -42,7 +42,8 @@ pointer   lat, lng, heading
 gate      lat, lng, heading, width (clear opening, default 8 ft)
 start     gate fields + lightDistance (default 4 ft), lightOffset, lightSpread
 finish    gate fields + lightDistance (default 1 ft), lightOffset, lightSpread
-timing_trailer / registration_trailer / parking / grid   lat, lng, heading, length, width, label
+trailer   lat, lng, heading, length, width, timing (bool), registration (bool)
+parking / grid / restricted   lat, lng, heading, length, width, label
 station   lat, lng, label    (number is computed along the path from the start)
 custom    lat, lng, label, color
 ```

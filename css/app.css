@@ -289,8 +289,10 @@ table.users td.actions { white-space: nowrap; text-align: right; }
 }
 .gate-lbl.start { background: #46a758; color: #fff; }
 .gate-lbl.finish { background: #fff; color: #111; }
-.box-label { background: transparent; border: 0; box-shadow: none; color: #fff; font-weight: 700; font-size: 11px; text-shadow: 0 1px 3px rgba(0,0,0,.9); padding: 0; }
-.box-label.dark { color: #1c1d20; text-shadow: none; }
+.box-label {
+  background: transparent; border: 0; box-shadow: none; color: #fff; font-weight: 700; font-size: 11px; padding: 0;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 4px #000;
+}
 .box-label::before { display: none; }
 .box-grip { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.85); border: 2px solid var(--accent); cursor: move; }
 .handle-move.small { width: 22px; height: 22px; }
@@ -298,3 +300,18 @@ table.users td.actions { white-space: nowrap; text-align: right; }
 .vertex { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); cursor: move; box-sizing: border-box; }
 .vertex.first { background: var(--accent); border-color: #fff; }
 .vertex.mid { width: 10px; height: 10px; background: rgba(255,255,255,.55); border-width: 1px; }
+
+.sel-ring {
+  border-radius: 50%; border: 3px solid #fff; box-sizing: border-box;
+  box-shadow: 0 0 0 3px var(--accent), 0 0 12px 3px rgba(242, 107, 29, .8);
+  animation: sel-pulse 1.4s ease-in-out infinite;
+}
+@keyframes sel-pulse { 50% { box-shadow: 0 0 0 3px var(--accent), 0 0 18px 6px rgba(242, 107, 29, .55); } }
+.handle-rotate {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; cursor: grab; box-shadow: 0 1px 5px rgba(0,0,0,.6);
+}
+label.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; flex: none; }
+label.check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.field-label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-weight: 500; }
+path.zone-restricted { fill: url(#rxm-hatch); fill-opacity: 1; }

@@ -12,9 +12,9 @@ export const TYPES = {
   gate: { label: 'Gate', group: 'cones', kind: 'gate', defaults: { width: 8 * FT } },
   start: { label: 'Start', group: 'timing', kind: 'gate', single: true, defaults: { width: 8 * FT, lightDistance: 4 * FT, lightOffset: 0, lightSpread: 3 * FT } },
   finish: { label: 'Finish', group: 'timing', kind: 'gate', single: true, defaults: { width: 8 * FT, lightDistance: 1 * FT, lightOffset: 0, lightSpread: 3 * FT } },
-  timing_trailer: { label: 'Timing trailer', group: 'trailers', kind: 'box', defaults: { length: 16 * FT, width: 8 * FT, label: 'Timing' } },
-  registration_trailer: { label: 'Registration trailer', group: 'trailers', kind: 'box', defaults: { length: 20 * FT, width: 8 * FT, label: 'Registration' } },
+  trailer: { label: 'Trailer', group: 'trailers', kind: 'box', defaults: { length: 20 * FT, width: 8 * FT, timing: false, registration: false } },
   parking: { label: 'Parking zone', group: 'zones', kind: 'box', defaults: { length: 150 * FT, width: 80 * FT, label: 'Parking' } },
+  restricted: { label: 'Restricted zone', group: 'zones', kind: 'box', defaults: { length: 60 * FT, width: 40 * FT, label: 'Do not enter' } },
   grid: { label: 'Grid', group: 'zones', kind: 'box', defaults: { length: 80 * FT, width: 40 * FT, label: 'Grid' } },
   station: { label: 'Corner station', group: 'stations', kind: 'point' },
   custom: { label: 'Custom marker', group: 'custom', kind: 'point', defaults: { label: 'Note', color: '#f26b1d' } },
@@ -50,6 +50,23 @@ export function createElement(type, at, extra = {}) {
 
 export function cloneElements(elements) {
   return JSON.parse(JSON.stringify(elements || []));
+}
+
+/** Label for a trailer from its Timing / Registration tick boxes. */
+export function trailerLabel(e) {
+  const roles = [e.timing && 'Timing', e.registration && 'Registration'].filter(Boolean);
+  return roles.length ? roles.join(' / ') : 'Trailer';
+}
+
+/** Bring elements saved by older versions up to date. */
+export function migrateElements(elements) {
+  return elements.map((e) => {
+    if (e.type === 'timing_trailer' || e.type === 'registration_trailer') {
+      const { label, ...rest } = e;
+      return { ...rest, type: 'trailer', timing: e.type === 'timing_trailer', registration: e.type === 'registration_trailer' };
+    }
+    return e;
+  });
 }
 
 /**

@@ -5,6 +5,7 @@ import { formatLength, formatShort, lengthUnit, toUnit, fromUnit } from '../lib/
 import { toLeafletBounds, boundsCenter } from '../lib/geo.js';
 import {
   TYPES, GROUPS, CUSTOM_COLORS, CONE_BASE, createElement, cloneElements, analyze, timingLights, newId,
+  trailerLabel, migrateElements,
 } from './elements.js';
 import {
   makeFrame, dirVec, rightVec, headingOf, normHeading, boxCorners, offsetLL, projectOnPolyline, samplesAlong, metersPerPixel,
@@ -14,8 +15,8 @@ const TOOLS = [
   { group: 'Course', items: [['path', 'Path']] },
   { group: 'Cones', items: [['cone', 'Cone'], ['pointer', 'Pointer'], ['gate', 'Gate']] },
   { group: 'Start / Finish', items: [['start', 'Start'], ['finish', 'Finish']] },
-  { group: 'Trailers', items: [['timing_trailer', 'Timing'], ['registration_trailer', 'Registration']] },
-  { group: 'Zones', items: [['parking', 'Parking'], ['grid', 'Grid']] },
+  { group: 'Trailers', items: [['trailer', 'Trailer']] },
+  { group: 'Zones', items: [['parking', 'Parking'], ['grid', 'Grid'], ['restricted', 'Restricted']] },
   { group: 'Workers', items: [['station', 'Corner station']] },
   { group: 'Other', items: [['custom', 'Custom']] },
 ];
@@ -27,15 +28,17 @@ const TOOL_HINTS = {
   gate: 'Click to place gates. They line up with the path automatically.',
   start: 'Click to place the start gate.',
   finish: 'Click to place the finish gate.',
-  timing_trailer: 'Click to place the timing trailer.',
-  registration_trailer: 'Click to place the registration trailer.',
+  trailer: 'Click to place a trailer. Tick Timing and/or Registration in the right panel.',
   parking: 'Click to place a parking zone.',
   grid: 'Click to place the grid.',
+  restricted: 'Click to place a restricted (do not enter) zone. Rename it in the right panel.',
   station: 'Click to place corner stations. They number themselves along the path.',
   custom: 'Click to place a custom marker.',
 };
 
-const ALIGN_RADIUS = 30; // meters: gates placed within this distance of the path align to it
+const ALIGN_RADIUS = 30;
+
+const ROTATE_HTML = '<div class="handle-rotate" title="Drag to rotate"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M20 3v5h-5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'; // meters: gates placed within this distance of the path align to it
 
 export function createCourseMode({ map, store, sidebar, panel, hooks }) {
   const lmap = map.leaflet;
@@ -120,7 +123,7 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     S.course = course;
     S.draft = course ? {
       name: course.name || '', notes: course.notes || '', published: !!course.published,
-      elements: cloneElements(course.elements),
+      elements: migrateElements(cloneElements(course.elements)),
     } : null;
     S.dirty = false;
     S.history = [];
@@ -273,7 +276,7 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     if (!path || !path.points.length) return;
     const last = path.points[path.points.length - 1];
     const pts = [[last.lat, last.lng], [e.latlng.lat, e.latlng.lng]];
-    if (!S.rubber) S.rubber = L.polyline(pts, { color: '#ffffff', weight: 2, dashArray: '4 6', interactive: false }).addTo(lmap);
+    if (!S.rubber) S.rubber = L.polyline(pts, { color: '#38bdf8', weight: 2, dashArray: '4 6', interactive: false }).addTo(lmap);
     else S.rubber.setLatLngs(pts);
   }
 
@@ -353,28 +356,66 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     });
   }
 
-  function renderPoint(item) {
-    const isSel = item.id === S.selectedId;
+  /** Icon for a point element. Returns { icon, size } (size in px, for the selection ring). */
+  function pointIcon(item, isSel) {
     const m = mpp();
-    let icon;
     if (item.type === 'cone') {
       const s = Math.max(CONE_BASE / m, 9);
-      icon = divIcon(`<div class="cone-ico${isSel ? ' sel' : ''}" style="width:${s}px;height:${s}px"></div>`, s);
-    } else if (item.type === 'pointer') {
+      return { icon: divIcon(`<div class="cone-ico${isSel ? ' sel' : ''}" style="width:${s}px;height:${s}px"></div>`, s), size: s };
+    }
+    if (item.type === 'pointer') {
       const len = Math.max(0.7 / m, 16);
       const w = Math.max(CONE_BASE / m, 7);
-      icon = divIcon(`<div class="rot${isSel ? ' sel' : ''}" style="transform:rotate(${item.heading}deg)"><svg width="${len}" height="${len}" viewBox="0 0 ${len} ${len}"><polygon points="${len / 2},1 ${len / 2 + w / 2},${len - 1} ${len / 2 - w / 2},${len - 1}" fill="#f26b1d" stroke="#fff" stroke-width="1.2"/></svg></div>`, len);
-    } else if (item.type === 'station') {
-      const n = S.info?.stationNumbers.get(item.id) ?? '?';
-      icon = divIcon(`<div class="station-ico${isSel ? ' sel' : ''}">${n}</div>`, 26);
-    } else {
-      const color = item.color || '#f26b1d';
-      const label = escapeHtml(item.label || '');
-      icon = divIcon(`<div class="custom-ico${isSel ? ' sel' : ''}"><span class="dot" style="background:${color}"></span>${label ? `<span class="lbl">${label}</span>` : ''}</div>`, 16, 16);
+      return { icon: divIcon(`<div class="rot${isSel ? ' sel' : ''}" style="transform:rotate(${item.heading}deg)"><svg width="${len}" height="${len}" viewBox="0 0 ${len} ${len}"><polygon points="${len / 2},1 ${len / 2 + w / 2},${len - 1} ${len / 2 - w / 2},${len - 1}" fill="#f26b1d" stroke="#fff" stroke-width="1.2"/></svg></div>`, len), size: len };
     }
+    if (item.type === 'station') {
+      const n = S.info?.stationNumbers.get(item.id) ?? '?';
+      return { icon: divIcon(`<div class="station-ico${isSel ? ' sel' : ''}">${n}</div>`, 26), size: 26 };
+    }
+    const color = item.color || '#f26b1d';
+    const label = escapeHtml(item.label || '');
+    return { icon: divIcon(`<div class="custom-ico${isSel ? ' sel' : ''}"><span class="dot" style="background:${color}"></span>${label ? `<span class="lbl">${label}</span>` : ''}</div>`, 16, 16), size: 16 };
+  }
+
+  /** A bold ring around the selected element so it's easy to spot on busy imagery. */
+  function addSelectionRing(latlng, size) {
+    const d = Math.min(Math.max(size + 14, 26), 140);
+    const ring = L.marker(latlng, { icon: divIcon(`<div class="sel-ring" style="width:${d}px;height:${d}px"></div>`, d), interactive: false, keyboard: false, zIndexOffset: 100 });
+    ring.addTo(layer);
+    return ring;
+  }
+
+  /**
+   * Rotation grabber placed ahead of the element along its heading.
+   * onLive(heading) previews while dragging; the change is committed on release.
+   */
+  function addRotateGrabber(item, sizePx, onLive) {
+    const distM = (sizePx / 2 + 22) * mpp();
+    const pos = offsetLL(item, item.heading, distM, 0);
+    const h = L.marker([pos.lat, pos.lng], { icon: divIcon(ROTATE_HTML, 24), draggable: true, keyboard: false, zIndexOffset: 1200, title: 'Drag to rotate' });
+    const f = makeFrame(item.lat, item.lng);
+    let heading = item.heading;
+    h.on('click', (ev) => L.DomEvent.stopPropagation(ev));
+    h.on('drag', (ev) => {
+      heading = Math.round(headingOf(f.toXY(ev.target.getLatLng())));
+      onLive(heading);
+    });
+    h.on('dragend', () => change(() => { item.heading = normHeading(heading); }));
+    h.addTo(layer);
+    return h;
+  }
+
+  function renderPoint(item) {
+    const isSel = item.id === S.selectedId;
+    const { icon, size } = pointIcon(item, isSel);
     const marker = L.marker([item.lat, item.lng], { icon, draggable: canDrag(), keyboard: false, zIndexOffset: item.type === 'station' ? 600 : 400 });
-    dragMarker(marker, item);
+    let ring = null;
+    if (isSel) ring = addSelectionRing([item.lat, item.lng], size);
+    dragMarker(marker, item, { onDrag: ring ? (p) => ring.setLatLng(p) : null });
     marker.addTo(layer);
+    if (isSel && canDrag() && item.type === 'pointer') {
+      addRotateGrabber(item, size, (h) => marker.setIcon(pointIcon({ ...item, heading: h }, true).icon));
+    }
   }
 
   function gateHtml(item, isSel) {
@@ -441,14 +482,30 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
       lights.bindTooltip(formatShort(item.lightDistance), { permanent: isSel, direction: 'right', offset: [10, 0], className: 'dim-label' });
       lights.addTo(layer);
     }
+    let ring = null;
+    if (isSel) ring = addSelectionRing([item.lat, item.lng], Math.min(g.size, 120));
     dragMarker(marker, item, {
       onDrag: (p) => {
+        if (ring) ring.setLatLng(p);
         if (!lights) return;
         const t = timingLights({ ...item, lat: p.lat, lng: p.lng });
         lights.setLatLng([t.center.lat, t.center.lng]);
       },
     });
     marker.addTo(layer);
+    if (isSel && canDrag()) {
+      addRotateGrabber(item, Math.min(g.size, 120), (h) => {
+        const tmp = { ...item, heading: h };
+        const gg = gateHtml(tmp, true);
+        marker.setIcon(divIcon(gg.html, gg.size, gg.size, 'gate'));
+        if (lights) {
+          const t = timingLights(tmp);
+          const lh = lightsHtml(tmp, true);
+          lights.setLatLng([t.center.lat, t.center.lng]);
+          lights.setIcon(divIcon(lh.html, lh.size, lh.size, 'lights'));
+        }
+      });
+    }
   }
 
   function updateLightsReadout(o) {
@@ -457,10 +514,10 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
   }
 
   const BOX_STYLE = {
-    timing_trailer: { color: '#ffffff', fillColor: '#d9dbe0', fillOpacity: 0.85 },
-    registration_trailer: { color: '#ffffff', fillColor: '#b8bcc4', fillOpacity: 0.85 },
+    trailer: { color: '#ffffff', fillColor: '#8d939c', fillOpacity: 0.9 },
     parking: { color: '#7fb2ff', fillColor: '#3e9bff', fillOpacity: 0.18, dashArray: '6 4' },
     grid: { color: '#f26b1d', fillColor: '#f26b1d', fillOpacity: 0.16, dashArray: '6 4' },
+    restricted: { color: '#ff4d4f', fillColor: '#ff4d4f', fillOpacity: 0.35, dashArray: '8 5', className: 'zone-restricted' },
   };
 
   function renderBox(item) {
@@ -471,9 +528,8 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
       ...style, weight: isSel ? 3 : 2, color: isSel ? '#f26b1d' : style.color, bubblingMouseEvents: false,
     });
     poly.on('click', (ev) => clickItem(ev, item.id));
-    poly.bindTooltip(escapeHtml(item.label || TYPES[item.type].label), {
-      permanent: true, direction: 'center', className: `box-label ${item.type.includes('trailer') ? 'dark' : ''}`,
-    });
+    const boxText = item.type === 'trailer' ? trailerLabel(item) : (item.label || TYPES[item.type].label);
+    poly.bindTooltip(escapeHtml(boxText), { permanent: true, direction: 'center', className: 'box-label' });
     poly.addTo(layer);
 
     if (!(isSel && canDrag())) {
@@ -490,14 +546,14 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     const live = { ...item };
     const handles = {
       move: L.marker([0, 0], { icon: divIcon('<div class="handle-move small"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M12 2l3 3h-2v6h6V9l3 3-3 3v-2h-6v6h2l-3 3-3-3h2v-6H5v2l-3-3 3-3v2h6V5H9z" fill="#fff"/></svg></div>', 22), draggable: true, zIndexOffset: 1000 }),
-      rotate: L.marker([0, 0], { icon: divIcon('<div class="handle-rot" title="Drag to rotate"></div>', 16), draggable: true, zIndexOffset: 1000 }),
+      rotate: L.marker([0, 0], { icon: divIcon(ROTATE_HTML, 24), draggable: true, zIndexOffset: 1000 }),
       len: L.marker([0, 0], { icon: divIcon('<div class="handle"></div>', 14), draggable: true, zIndexOffset: 1000 }),
       wid: L.marker([0, 0], { icon: divIcon('<div class="handle"></div>', 14), draggable: true, zIndexOffset: 1000 }),
     };
     function place(skip) {
       const pos = {
         move: live,
-        rotate: offsetLL(live, live.heading, live.length / 2 + Math.max(4, 24 * mpp()), 0),
+        rotate: offsetLL(live, live.heading, live.length / 2 + Math.max(4, 26 * mpp()), 0),
         len: offsetLL(live, live.heading, -live.length / 2, 0),
         wid: offsetLL(live, live.heading, 0, live.width / 2),
       };
@@ -520,7 +576,7 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     const info = S.info;
     const latlngs = info?.pathLL?.length ? info.pathLL.map((p) => [p.lat, p.lng]) : item.points.map((p) => [p.lat, p.lng]);
     const line = L.polyline(latlngs, {
-      color: isSel ? '#ffd9c2' : '#ffffff', weight: isSel ? 5 : 4, opacity: 0.9, bubblingMouseEvents: false, lineJoin: 'round',
+      color: isSel ? '#9be1ff' : '#38bdf8', weight: isSel ? 6 : 4, opacity: 0.95, bubblingMouseEvents: false, lineJoin: 'round',
     });
     line.on('click', (ev) => clickItem(ev, item.id));
     line.addTo(layer);
@@ -531,7 +587,7 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
       for (const s of samplesAlong(info.pathXY, spacing)) {
         const p = info.frame.toLL(s);
         L.marker([p.lat, p.lng], {
-          icon: divIcon(`<div class="rot" style="transform:rotate(${s.heading}deg)"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 10 L7 4 L11 10" fill="none" stroke="#f26b1d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`, 14),
+          icon: divIcon(`<div class="rot" style="transform:rotate(${s.heading}deg)"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 10 L7 4 L11 10" fill="none" stroke="#0b2a3a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 10 L7 4 L11 10" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`, 14),
           interactive: false, keyboard: false,
         }).addTo(layer);
       }
@@ -614,7 +670,7 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
       ['  Gates', `${c.gates} (${c.gates * 2} cones)`],
       ['Start / Finish', `${n('start') ? 'Yes' : 'No'} / ${n('finish') ? 'Yes' : 'No'}`],
       ['Corner stations', `${c.stations}`],
-      ['Trailers', `${n('timing_trailer') + n('registration_trailer')}`],
+      ['Trailers', `${n('trailer')}`],
     ];
     return el('div', { class: 'summary' },
       el('div', { class: 'tool-group' }, 'Summary'),
@@ -624,16 +680,16 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
   function toolIcon(type) {
     const icons = {
       select: '<path d="M5 3l14 8-6 1.5L10 19z" fill="currentColor"/>',
-      path: '<path d="M3 18c4 0 4-12 9-12s5 12 9 12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>',
+      path: '<path d="M3 18c4 0 4-12 9-12s5 12 9 12" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/>',
       cone: '<rect x="7" y="7" width="10" height="10" rx="2" fill="#f26b1d" stroke="#fff" stroke-width="1.3"/>',
       pointer: '<polygon points="12,3 17,20 7,20" fill="#f26b1d" stroke="#fff" stroke-width="1.3"/>',
       gate: '<rect x="2" y="9" width="6" height="6" rx="1" fill="#f26b1d"/><rect x="16" y="9" width="6" height="6" rx="1" fill="#f26b1d"/><line x1="8" y1="12" x2="16" y2="12" stroke="#fff" stroke-dasharray="2 2"/>',
       start: '<rect x="2" y="9" width="6" height="6" rx="1" fill="#f26b1d"/><rect x="16" y="9" width="6" height="6" rx="1" fill="#f26b1d"/><line x1="8" y1="12" x2="16" y2="12" stroke="#46a758" stroke-width="3"/>',
       finish: '<rect x="2" y="9" width="6" height="6" rx="1" fill="#f26b1d"/><rect x="16" y="9" width="6" height="6" rx="1" fill="#f26b1d"/><line x1="8" y1="12" x2="16" y2="12" stroke="#fff" stroke-width="3" stroke-dasharray="2 2"/>',
-      timing_trailer: '<rect x="3" y="7" width="18" height="10" rx="1.5" fill="#d9dbe0"/>',
-      registration_trailer: '<rect x="3" y="7" width="18" height="10" rx="1.5" fill="#b8bcc4"/>',
+      trailer: '<rect x="2" y="7" width="17" height="10" rx="1.5" fill="#8d939c" stroke="#fff" stroke-width="1.2"/><path d="M19 12h3" stroke="#fff" stroke-width="1.5"/>',
       parking: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="#7fb2ff" stroke-width="2" stroke-dasharray="3 2"/><text x="12" y="16" font-size="10" text-anchor="middle" fill="#7fb2ff" font-weight="700">P</text>',
       grid: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="#f26b1d" stroke-width="2" stroke-dasharray="3 2"/><path d="M8 9h3M13 9h3M8 13h3M13 13h3" stroke="#f26b1d" stroke-width="2"/>',
+      restricted: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="#ff4d4f" stroke-width="2"/><path d="M6 16L12 8M10 17l7-10M3 12l4-6" stroke="#ff4d4f" stroke-width="1.6"/>',
       station: '<circle cx="12" cy="12" r="8" fill="#2f3237" stroke="#f26b1d" stroke-width="2"/><text x="12" y="16" font-size="10" text-anchor="middle" fill="#fff" font-weight="700">1</text>',
       custom: '<circle cx="12" cy="12" r="6" fill="#ffd23f" stroke="#fff" stroke-width="1.5"/>',
     };
@@ -731,9 +787,18 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
         editing() ? el('p', { class: 'faint', style: 'margin:0' }, 'You can also drag the yellow light bar on the map.') : null,
       );
     }
+    if (item.type === 'trailer') {
+      const tick = (key, text) => {
+        const cb = el('input', { type: 'checkbox', checked: !!item[key], disabled: !editing() });
+        cb.addEventListener('change', () => change(() => { item[key] = cb.checked; }));
+        return el('label', { class: 'check' }, cb, el('span', {}, text));
+      };
+      sec.append(el('div', { class: 'field' }, el('span', { class: 'field-label' }, 'Used for'),
+        el('div', { class: 'row', style: 'justify-content:flex-start;gap:16px' }, tick('timing', 'Timing'), tick('registration', 'Registration'))));
+    }
     if (def.kind === 'box') {
       sec.append(
-        textField('Label', item.label || '', (v) => change(() => { item.label = v; })),
+        item.type !== 'trailer' ? textField('Label', item.label || '', (v) => change(() => { item.label = v; })) : null,
         numberField('Length', item.length, (m) => change(() => { item.length = m; }), { min: 1 }),
         numberField('Width', item.width, (m) => change(() => { item.width = m; }), { min: 1 }),
         headingField(item),
