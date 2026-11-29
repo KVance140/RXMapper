@@ -10,7 +10,7 @@ Plan rallycross venues and courses on satellite imagery, then share them with yo
 |---|---|---|
 | 1 | Foundation + Location Setup (accounts, venues, sharing) | Done |
 | 2 | Course Setup (path, cones, timing lights, trailers, grid, corner stations) | Done |
-| 3 | Export (layer toggles, info box, high-res PNG/PDF) | Planned |
+| 3 | Export (layer toggles, info box, high-res PNG/JPG/PDF) | Done |
 | 4 | Simulation (lap-time estimate) | Planned |
 
 ## How it works

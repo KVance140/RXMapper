@@ -315,3 +315,13 @@ label.check { display: inline-flex; align-items: center; gap: 6px; cursor: point
 label.check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 .field-label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-weight: 500; }
 path.zone-restricted { fill: url(#rxm-hatch); fill-opacity: 1; }
+
+/* ---------- Export ---------- */
+.seg-wrap { flex-wrap: wrap; gap: 2px; }
+.seg-wrap button { flex: 1; }
+label.export-check { display: flex; padding: 3px 0; font-size: 13px; }
+.export-check.sub { padding-left: 22px; }
+.export-check.disabled { opacity: .45; }
+.side-scroll select { margin-top: 2px; }
+.preview-holder { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; min-height: 200px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.preview-canvas { display: block; max-width: 100%; height: auto; }

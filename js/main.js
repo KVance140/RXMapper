@@ -7,11 +7,12 @@ import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/
 import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js';
 import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js';
 import { createCourseMode } from './course/course-mode.js';
+import { createExportMode } from './export/export-mode.js';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
   course: { label: 'Course Setup', ready: true },
-  export: { label: 'Export', ready: false, note: 'High-quality exports with layer toggles and a venue info box arrive in step 3.' },
+  export: { label: 'Export', ready: true },
   simulate: { label: 'Simulation', ready: false, note: 'Lap-time simulation is the last build step.' },
 };
 
@@ -33,6 +34,7 @@ const state = {
 
 let map;
 let courseMode;
+let exportMode;
 const $ = (id) => document.getElementById(id);
 
 // ---------- Permissions ----------
@@ -62,6 +64,13 @@ async function boot() {
       onCourseChange: (courseId) => setHash(state.selectedId, courseId),
     },
   });
+  exportMode = createExportMode({
+    map, store: state.store, sidebar: $('sidebar'), panel: $('panel'),
+    hooks: {
+      requestMode: (mode, opts) => requestMode(mode, opts),
+      onCourseChange: (courseId) => setHash(state.selectedId, courseId),
+    },
+  });
 
   wireTopbar();
   wireSearch();
@@ -78,10 +87,10 @@ async function boot() {
     renderEditToggle();
     await reloadVenues();
     showSelectedOnMap();
-    if (state.mode === 'course') {
+    if (state.mode === 'course' || state.mode === 'export') {
       const v = selectedVenue();
-      if (v) courseMode.setEditMode(state.editMode, canEditVenue(v));
-      else setMode('location');
+      if (!v) setMode('location');
+      else if (state.mode === 'course') courseMode.setEditMode(state.editMode, canEditVenue(v));
       return;
     }
     const fromHash = venueIdFromHash();
@@ -180,6 +189,7 @@ function wireTopbar() {
     state.editMode = wantEdit;
     renderEditToggle();
     if (state.mode === 'course') { courseMode.setEditMode(wantEdit, canEditVenue(selectedVenue())); return; }
+    if (state.mode !== 'location') return;
     showSelectedOnMap();
     renderSidebar();
     renderPanel();
@@ -208,11 +218,15 @@ async function requestMode(target, opts = {}) {
 
 function setMode(mode, { courseId = null } = {}) {
   const prev = state.mode;
+  // Carry the open course across Course and Export modes.
+  const carryCourse = courseId
+    || (prev === 'course' ? courseMode.courseId : prev === 'export' ? exportMode.courseId : courseIdFromHash());
   state.mode = mode;
   document.querySelectorAll('.mode-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   const ph = $('mode-placeholder');
   ph.hidden = true;
   if (prev === 'course' && mode !== 'course') courseMode.exit();
+  if (prev === 'export' && mode !== 'export') exportMode.exit();
 
   if (mode === 'location') {
     map.setLocationVisible(true);
@@ -223,15 +237,16 @@ function setMode(mode, { courseId = null } = {}) {
     return;
   }
   map.setLocationVisible(false);
-  if (mode === 'course') {
+  if (mode === 'course' || mode === 'export') {
     const venue = selectedVenue();
     if (!venue || state.isNew) {
       clear($('panel')).hidden = true;
       clear($('sidebar'));
-      showPlaceholder('Pick a venue first', 'Course Setup works inside a venue. Select or create a venue in Location Setup, then come back here.', 'Pick a venue');
+      showPlaceholder('Pick a venue first', `${MODES[mode].label} works inside a venue. Select or create a venue in Location Setup, then come back here.`, 'Pick a venue');
       return;
     }
-    courseMode.enter(venue, { courseId, canEdit: canEditVenue(venue), editMode: state.editMode });
+    if (mode === 'course') courseMode.enter(venue, { courseId: carryCourse, canEdit: canEditVenue(venue), editMode: state.editMode });
+    else exportMode.enter(venue, { courseId: carryCourse });
     return;
   }
   const info = MODES[mode];
