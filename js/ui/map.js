@@ -1,8 +1,8 @@
 // Leaflet map: satellite imagery, venue outlines, and the editable venue rectangle.
 /* global L */
-import { DEFAULT_VIEW } from '../config.js?v=202611292340';
-import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds } from '../lib/geo.js?v=202611292340';
-import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611292340';
+import { DEFAULT_VIEW } from '../config.js?v=202611292356';
+import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds } from '../lib/geo.js?v=202611292356';
+import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611292356';
 
 const ESRI_ATTR = 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
 
@@ -25,7 +25,6 @@ export function createMap(container, { onVenueClick } = {}) {
   const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
     maxNativeZoom: 19, maxZoom: 21, crossOrigin: 'anonymous',
   });
-  void imagery;
 
   // Labels toggle control
   const LabelsControl = L.Control.extend({
@@ -42,6 +41,22 @@ export function createMap(container, { onVenueClick } = {}) {
         if (on) { roads.addTo(map); labels.addTo(map); } else { map.removeLayer(roads); map.removeLayer(labels); }
         btn.classList.toggle('active', on);
       });
+      const gray = L.DomUtil.create('button', '', div);
+      gray.type = 'button';
+      gray.textContent = 'Grayscale';
+      gray.title = 'Show the satellite imagery in grayscale so the course stands out';
+      let grayOn = false;
+      try { grayOn = localStorage.getItem('rxm.grayscale') === '1'; } catch { /* storage blocked */ }
+      const applyGray = () => {
+        imagery.getContainer()?.classList.toggle('grayscale', grayOn);
+        gray.classList.toggle('active', grayOn);
+      };
+      gray.addEventListener('click', () => {
+        grayOn = !grayOn;
+        try { localStorage.setItem('rxm.grayscale', grayOn ? '1' : '0'); } catch { /* storage blocked */ }
+        applyGray();
+      });
+      setTimeout(applyGray, 0);
       return div;
     },
   });

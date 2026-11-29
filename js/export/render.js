@@ -1,8 +1,8 @@
 // Export renderer: draws satellite tiles, course elements, and overlays onto a canvas.
 // Everything is drawn from data (not screenshotted), so output is sharp at any size.
-import { CONE_BASE, TYPES, analyze, timingLights, trailerLabel } from '../course/elements.js?v=202611292340';
-import { boxCorners, offsetLL, samplesAlong } from '../course/geometry.js?v=202611292340';
-import { getUnits, formatLength } from '../lib/units.js?v=202611292340';
+import { CONE_BASE, TYPES, analyze, timingLights, trailerLabel } from '../course/elements.js?v=202611292356';
+import { boxCorners, offsetLL, samplesAlong } from '../course/geometry.js?v=202611292356';
+import { getUnits, formatLength } from '../lib/units.js?v=202611292356';
 
 const TILE = 256;
 const IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile';
@@ -16,6 +16,7 @@ const MAX_TILES = 420;
 
 export const LAYERS = [
   { key: 'imagery', label: 'Satellite imagery', group: 'Map', default: true },
+  { key: 'grayscale', label: 'Grayscale imagery', group: 'Map', default: false, parent: 'imagery' },
   { key: 'labels', label: 'Road & place labels', group: 'Map', default: false },
   { key: 'boundary', label: 'Venue boundary', group: 'Map', default: false },
   { key: 'path', label: 'Course path', group: 'Course', default: true },
@@ -104,6 +105,19 @@ async function drawTiles(ctx, base, view, mapW, ox, oy) {
     ctx.drawImage(t.img, Math.floor(t.x), Math.floor(t.y), Math.ceil(t.size) + 1, Math.ceil(t.size) + 1);
   }
   return { zoom: z, missing };
+}
+
+/** Convert the map area to grayscale, slightly darkened so course colors pop. */
+function grayscale(ctx, area) {
+  const x = Math.round(area.x); const y = Math.round(area.y);
+  const w = Math.round(area.w); const h = Math.round(area.h);
+  const img = ctx.getImageData(x, y, w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * 0.85;
+    d[i] = l; d[i + 1] = l; d[i + 2] = l;
+  }
+  ctx.putImageData(img, x, y);
 }
 
 // ---------- Text helpers ----------
@@ -536,6 +550,7 @@ export async function renderExport({ venue, course, elements = [], opts }) {
   if (opts.layers.imagery) {
     const r = await drawTiles(ctx, IMAGERY, view, map.w, map.x, map.y);
     if (r.missing) warnings.push(`${r.missing} imagery tile(s) failed to load.`);
+    if (opts.layers.grayscale) grayscale(ctx, map);
   }
   if (opts.layers.labels) for (const base of LABELS) await drawTiles(ctx, base, view, map.w, map.x, map.y);
   drawElements(ctx, elements, info, venue, opts.layers, P, ppm, u);

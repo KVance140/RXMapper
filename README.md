@@ -11,7 +11,7 @@ Plan rallycross venues and courses on satellite imagery, then share them with yo
 | 1 | Foundation + Location Setup (accounts, venues, sharing) | Done |
 | 2 | Course Setup (path, cones, timing lights, trailers, grid, corner stations) | Done |
 | 3 | Export (layer toggles, info box, high-res PNG/JPG/PDF) | Done |
-| 4 | Simulation (lap-time estimate) | Planned |
+| 4 | Simulation (run-time estimate, speed map, playback, vehicle compare) | Done |
 
 ## How it works
 
@@ -21,6 +21,7 @@ Plan rallycross venues and courses on satellite imagery, then share them with yo
   - Venues and courses are **private** to their owner until published. Published ones can be viewed by anyone with the link, even without an account.
   - Only the owner, or an admin, can edit or delete.
 - **Map:** Leaflet with Esri World Imagery. It's free and needs no API key. Place search and "address from map" use OpenStreetMap Nominatim.
+- **Simulation:** a point-mass lap simulation (`js/sim/sim.js`). The path is resampled every 1 m; corner speed is limited to √(grip·g·R); a forward pass accelerates within power and traction (friction ellipse) and a backward pass brakes for each corner. The car launches from rest at the start gate and is timed from the start lights to the finish lights. Vehicle classes and surfaces are editable estimates, not measured data.
 - **Units:** all distances are stored in meters and shown in feet/miles/acres (default) or meters/km/hectares.
 - **Local test mode:** while `FIREBASE_CONFIG` in [`js/config.js`](js/config.js) is `null`, everything is saved in your browser only. The first account you create becomes an admin.
 

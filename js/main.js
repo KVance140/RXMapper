@@ -1,19 +1,20 @@
 // RX Mapper app controller: state, sidebar, venue panel, modes, and edit/view toggle.
-import { createStore } from './store/store.js?v=202611292340';
-import { createMap } from './ui/map.js?v=202611292340';
-import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611292340';
-import { openAdminModal } from './ui/admin.js?v=202611292340';
-import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611292340';
-import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611292340';
-import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611292340';
-import { createCourseMode } from './course/course-mode.js?v=202611292340';
-import { createExportMode } from './export/export-mode.js?v=202611292340';
+import { createStore } from './store/store.js?v=202611292356';
+import { createMap } from './ui/map.js?v=202611292356';
+import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611292356';
+import { openAdminModal } from './ui/admin.js?v=202611292356';
+import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611292356';
+import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611292356';
+import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611292356';
+import { createCourseMode } from './course/course-mode.js?v=202611292356';
+import { createExportMode } from './export/export-mode.js?v=202611292356';
+import { createSimMode } from './sim/sim-mode.js?v=202611292356';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
   course: { label: 'Course Setup', ready: true },
   export: { label: 'Export', ready: true },
-  simulate: { label: 'Simulation', ready: false, note: 'Lap-time simulation is the last build step.' },
+  simulate: { label: 'Simulation', ready: true },
 };
 
 const state = {
@@ -35,6 +36,7 @@ const state = {
 let map;
 let courseMode;
 let exportMode;
+let simMode;
 const $ = (id) => document.getElementById(id);
 
 // ---------- Permissions ----------
@@ -72,6 +74,14 @@ async function boot() {
     },
   });
 
+  simMode = createSimMode({
+    map, store: state.store, sidebar: $('sidebar'), panel: $('panel'),
+    hooks: {
+      requestMode: (mode, opts) => requestMode(mode, opts),
+      onCourseChange: (courseId) => setHash(state.selectedId, courseId),
+    },
+  });
+
   wireTopbar();
   wireSearch();
   onUnitsChange(() => { renderUnitsToggle(); renderPanel(); courseMode.rerender(); });
@@ -87,7 +97,7 @@ async function boot() {
     renderEditToggle();
     await reloadVenues();
     showSelectedOnMap();
-    if (state.mode === 'course' || state.mode === 'export') {
+    if (state.mode === 'course' || state.mode === 'export' || state.mode === 'simulate') {
       const v = selectedVenue();
       if (!v) setMode('location');
       else if (state.mode === 'course') courseMode.setEditMode(state.editMode, canEditVenue(v));
@@ -220,13 +230,16 @@ function setMode(mode, { courseId = null } = {}) {
   const prev = state.mode;
   // Carry the open course across Course and Export modes.
   const carryCourse = courseId
-    || (prev === 'course' ? courseMode.courseId : prev === 'export' ? exportMode.courseId : courseIdFromHash());
+    || (prev === 'course' ? courseMode.courseId : prev === 'export' ? exportMode.courseId : prev === 'simulate' ? simMode.courseId : courseIdFromHash());
   state.mode = mode;
   document.querySelectorAll('.mode-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   const ph = $('mode-placeholder');
   ph.hidden = true;
+  // Editing only applies to Location and Course modes.
+  $('edit-toggle').hidden = !(mode === 'location' || mode === 'course');
   if (prev === 'course' && mode !== 'course') courseMode.exit();
   if (prev === 'export' && mode !== 'export') exportMode.exit();
+  if (prev === 'simulate' && mode !== 'simulate') simMode.exit();
 
   if (mode === 'location') {
     map.setLocationVisible(true);
@@ -237,7 +250,7 @@ function setMode(mode, { courseId = null } = {}) {
     return;
   }
   map.setLocationVisible(false);
-  if (mode === 'course' || mode === 'export') {
+  if (mode === 'course' || mode === 'export' || mode === 'simulate') {
     const venue = selectedVenue();
     if (!venue || state.isNew) {
       clear($('panel')).hidden = true;
@@ -246,7 +259,8 @@ function setMode(mode, { courseId = null } = {}) {
       return;
     }
     if (mode === 'course') courseMode.enter(venue, { courseId: carryCourse, canEdit: canEditVenue(venue), editMode: state.editMode });
-    else exportMode.enter(venue, { courseId: carryCourse });
+    else if (mode === 'export') exportMode.enter(venue, { courseId: carryCourse });
+    else simMode.enter(venue, { courseId: carryCourse });
     return;
   }
   const info = MODES[mode];
