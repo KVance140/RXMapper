@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// RX Mapper security rules.
+// Paste into Firebase console -> Firestore -> Rules, then Publish.
+//
+// - New accounts are created as status "pending", role "user". Only an admin can approve them.
+// - Venues and courses are private to their owner until published.
+// - Published venues and courses can be viewed by anyone with the link, even signed out.
+// - Only the owner (while approved) or an admin can create, edit, or delete.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function profile() { return get(profilePath()).data; }
+    function isApproved() { return hasProfile() && profile().status == 'approved'; }
+    function isAdmin() { return isApproved() && profile().role == 'admin'; }
+    function ownsExisting() { return isApproved() && resource.data.ownerId == request.auth.uid; }
+    function ownerUnchanged() { return request.resource.data.ownerId == resource.data.ownerId; }
+
+    match /users/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+
+      // Self sign-up: must start pending, as a normal user, with only these fields.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'status', 'role', 'createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role == 'user'
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 80;
+
+      // Users may change their own display name; admins may change anything.
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+            && request.resource.data.displayName is string
+            && request.resource.data.displayName.size() <= 80);
+
+      allow delete: if isAdmin();
+    }
+
+    match /venues/{venueId} {
+      allow read: if resource.data.published == true || ownsExisting() || isAdmin();
+      allow create: if isApproved() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAdmin() || (ownsExisting() && ownerUnchanged());
+      allow delete: if isAdmin() || ownsExisting();
+    }
+
+    match /courses/{courseId} {
+      allow read: if resource.data.published == true || ownsExisting() || isAdmin();
+      // A course belongs to the owner of its venue.
+      allow create: if (isApproved()
+          && request.resource.data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/venues/$(request.resource.data.venueId)).data.ownerId == request.auth.uid)
+        || isAdmin();
+      allow update: if isAdmin()
+        || (ownsExisting() && ownerUnchanged() && request.resource.data.venueId == resource.data.venueId);
+      allow delete: if isAdmin() || ownsExisting();
+    }
+  }
+}

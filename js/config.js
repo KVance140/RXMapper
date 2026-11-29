@@ -1,0 +1,12 @@
+// RX Mapper configuration.
+//
+// Paste the firebaseConfig object from the Firebase console here
+// (Project settings -> Your apps -> Web app). These values are not secret:
+// they identify the project, and Firestore security rules protect the data.
+//
+// While FIREBASE_CONFIG is null, the app runs in local test mode and keeps
+// everything in this browser only.
+export const FIREBASE_CONFIG = null;
+
+// Where the map opens when no venue is selected.
+export const DEFAULT_VIEW = { lat: 38.9262441, lng: -95.6791457, zoom: 16 };
