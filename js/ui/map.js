@@ -186,6 +186,13 @@ export function createMap(container, { onVenueClick } = {}) {
 
   return {
     leaflet: map,
+    /** Show or hide the Location-mode layers (venue outlines and the selected venue). */
+    setLocationVisible(on) {
+      for (const l of [venueLayer, selLayer]) {
+        if (on && !map.hasLayer(l)) l.addTo(map);
+        if (!on && map.hasLayer(l)) map.removeLayer(l);
+      }
+    },
     showVenues,
     showSelected,
     clearSelected,

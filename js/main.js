@@ -6,10 +6,11 @@ import { openAdminModal } from './ui/admin.js';
 import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js';
 import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js';
 import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js';
+import { createCourseMode } from './course/course-mode.js';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
-  course: { label: 'Course Setup', ready: false, note: 'Placing the course path, cones, timing lights, trailers, grid, and corner stations arrives in the next build step.' },
+  course: { label: 'Course Setup', ready: true },
   export: { label: 'Export', ready: false, note: 'High-quality exports with layer toggles and a venue info box arrive in step 3.' },
   simulate: { label: 'Simulation', ready: false, note: 'Lap-time simulation is the last build step.' },
 };
@@ -31,6 +32,7 @@ const state = {
 };
 
 let map;
+let courseMode;
 const $ = (id) => document.getElementById(id);
 
 // ---------- Permissions ----------
@@ -52,10 +54,18 @@ async function boot() {
   }
   $('local-banner').hidden = state.store.mode !== 'local';
   map.invalidate();
+  courseMode = createCourseMode({
+    map, store: state.store, sidebar: $('sidebar'), panel: $('panel'),
+    hooks: {
+      requestMode: (mode, opts) => requestMode(mode, opts),
+      askUnsaved,
+      onCourseChange: (courseId) => setHash(state.selectedId, courseId),
+    },
+  });
 
   wireTopbar();
   wireSearch();
-  onUnitsChange(() => { renderUnitsToggle(); renderPanel(); });
+  onUnitsChange(() => { renderUnitsToggle(); renderPanel(); courseMode.rerender(); });
   renderUnitsToggle();
 
   state.store.onAuth(async (user) => {
@@ -68,7 +78,20 @@ async function boot() {
     renderEditToggle();
     await reloadVenues();
     showSelectedOnMap();
+    if (state.mode === 'course') {
+      const v = selectedVenue();
+      if (v) courseMode.setEditMode(state.editMode, canEditVenue(v));
+      else setMode('location');
+      return;
+    }
     const fromHash = venueIdFromHash();
+    const courseFromHash = courseIdFromHash();
+    if (fromHash && courseFromHash && !state._bootedCourse && state.venues.some((v) => v.id === fromHash)) {
+      state._bootedCourse = true;
+      await selectVenue(fromHash, { skipUnsavedCheck: true });
+      setMode('course', { courseId: courseFromHash });
+      return;
+    }
     if (fromHash && state.venues.some((v) => v.id === fromHash) && state.selectedId !== fromHash) selectVenue(fromHash, { skipUnsavedCheck: true });
     else if (state.selectedId && !state.venues.some((v) => v.id === state.selectedId)) clearSelection();
     else { state.courses = []; renderPanel(); loadCourses(); }
@@ -76,17 +99,21 @@ async function boot() {
 
   window.addEventListener('hashchange', () => {
     const id = venueIdFromHash();
-    if (id && id !== state.selectedId) selectVenue(id);
+    if (state.mode === 'location' && id && id !== state.selectedId) selectVenue(id);
   });
-  window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => { if (state.dirty || courseMode.hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
 }
 
 function venueIdFromHash() {
   const m = location.hash.match(/venue=([\w-]+)/);
   return m ? m[1] : null;
 }
-function setHash(id) {
-  const next = id ? `#venue=${id}` : '';
+function courseIdFromHash() {
+  const m = location.hash.match(/course=([\w-]+)/);
+  return m ? m[1] : null;
+}
+function setHash(id, courseId = null) {
+  const next = id ? `#venue=${id}${courseId ? `&course=${courseId}` : ''}` : '';
   if (location.hash !== next) history.replaceState(null, '', next || location.pathname + location.search);
 }
 
@@ -103,17 +130,27 @@ async function reloadVenues() {
 
 // ---------- Unsaved changes ----------
 /** Returns true if it's OK to leave the current venue (saved, discarded, or nothing to lose). */
-async function resolveUnsaved() {
-  if (!state.dirty) return true;
-  const choice = await openModal((close) => el('div', {},
+function askUnsaved(name) {
+  return openModal((close) => el('div', {},
     el('div', { class: 'modal-head' }, el('h2', {}, 'Unsaved changes')),
-    el('div', { class: 'modal-body' }, el('p', { class: 'muted', style: 'margin:0' }, `You have unsaved changes to "${state.draft?.name || 'this venue'}".`)),
+    el('div', { class: 'modal-body' }, el('p', { class: 'muted', style: 'margin:0' }, `You have unsaved changes to "${name}".`)),
     el('div', { class: 'modal-foot' },
       el('button', { class: 'btn', onclick: () => close('cancel') }, 'Keep editing'),
       el('button', { class: 'btn btn-danger', onclick: () => close('discard') }, 'Discard'),
       el('button', { class: 'btn btn-primary', onclick: () => close('save') }, 'Save changes'),
     ),
   ));
+}
+
+async function resolveUnsaved() {
+  if (state.mode === 'course' && courseMode.hasUnsaved()) {
+    const choice = await askUnsaved('this course');
+    if (choice === 'save') return courseMode.save();
+    if (choice === 'discard') { courseMode.discardChanges(); return true; }
+    return false;
+  }
+  if (!state.dirty) return true;
+  const choice = await askUnsaved(state.draft?.name || 'this venue');
   if (choice === 'save') return saveDraft();
   if (choice === 'discard') { discardDraft(); return true; }
   return false;
@@ -129,18 +166,9 @@ function discardDraft() {
 
 // ---------- Top bar ----------
 function wireTopbar() {
-  $('mode-tabs').addEventListener('click', async (e) => {
+  $('mode-tabs').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-mode]');
-    if (!btn || btn.dataset.mode === state.mode) return;
-    const target = btn.dataset.mode;
-    const ok = await confirmDialog({
-      title: `Switch to ${MODES[target].label}?`,
-      message: `You're leaving ${MODES[state.mode].label}.`,
-      confirmText: 'Switch mode',
-    });
-    if (!ok) return;
-    if (!(await resolveUnsaved())) return;
-    setMode(target);
+    if (btn) requestMode(btn.dataset.mode);
   });
 
   $('edit-toggle').addEventListener('click', async (e) => {
@@ -151,6 +179,7 @@ function wireTopbar() {
     if (!wantEdit && !(await resolveUnsaved())) return;
     state.editMode = wantEdit;
     renderEditToggle();
+    if (state.mode === 'course') { courseMode.setEditMode(wantEdit, canEditVenue(selectedVenue())); return; }
     showSelectedOnMap();
     renderSidebar();
     renderPanel();
@@ -164,17 +193,63 @@ function wireTopbar() {
   $('btn-toggle-sidebar').addEventListener('click', () => $('sidebar').classList.toggle('open'));
 }
 
-function setMode(mode) {
+/** Switch modes after the user confirms (and resolves unsaved changes). */
+async function requestMode(target, opts = {}) {
+  if (target === state.mode) return;
+  const ok = await confirmDialog({
+    title: `Switch to ${MODES[target].label}?`,
+    message: `You're leaving ${MODES[state.mode].label}.`,
+    confirmText: 'Switch mode',
+  });
+  if (!ok) return;
+  if (!(await resolveUnsaved())) return;
+  setMode(target, opts);
+}
+
+function setMode(mode, { courseId = null } = {}) {
+  const prev = state.mode;
   state.mode = mode;
   document.querySelectorAll('.mode-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   const ph = $('mode-placeholder');
+  ph.hidden = true;
+  if (prev === 'course' && mode !== 'course') courseMode.exit();
+
+  if (mode === 'location') {
+    map.setLocationVisible(true);
+    setHash(state.selectedId);
+    renderSidebar();
+    showSelectedOnMap();
+    renderPanel();
+    return;
+  }
+  map.setLocationVisible(false);
+  if (mode === 'course') {
+    const venue = selectedVenue();
+    if (!venue || state.isNew) {
+      clear($('panel')).hidden = true;
+      clear($('sidebar'));
+      showPlaceholder('Pick a venue first', 'Course Setup works inside a venue. Select or create a venue in Location Setup, then come back here.', 'Pick a venue');
+      return;
+    }
+    courseMode.enter(venue, { courseId, canEdit: canEditVenue(venue), editMode: state.editMode });
+    return;
+  }
   const info = MODES[mode];
-  if (info.ready) { ph.hidden = true; return; }
   clear(ph).append(el('div', { class: 'card' },
     el('span', { class: 'badge badge-accent' }, 'Coming soon'),
     el('h2', { style: 'margin-top:10px' }, info.label),
     el('p', { class: 'muted' }, info.note),
-    el('button', { class: 'btn', onclick: () => $('mode-tabs').querySelector('[data-mode="location"]').click() }, 'Back to Location Setup'),
+    el('button', { class: 'btn', onclick: () => requestMode('location') }, 'Back to Location Setup'),
+  ));
+  ph.hidden = false;
+}
+
+function showPlaceholder(title, text, buttonText) {
+  const ph = $('mode-placeholder');
+  clear(ph).append(el('div', { class: 'card' },
+    el('h2', {}, title),
+    el('p', { class: 'muted' }, text),
+    el('button', { class: 'btn btn-primary', onclick: () => setMode('location') }, buttonText),
   ));
   ph.hidden = false;
 }
@@ -258,6 +333,7 @@ function visibleVenues() {
 }
 
 function renderSidebar() {
+  if (state.mode !== 'location') return;
   const side = clear($('sidebar'));
   const tabsDef = [];
   if (isApproved()) tabsDef.push(['mine', 'Mine']);
@@ -474,6 +550,7 @@ async function deleteSelected() {
 
 // ---------- Panel ----------
 function renderPanel() {
+  if (state.mode !== 'location') return;
   const panel = $('panel');
   if (!state.draft) { panel.hidden = true; map.invalidate(); return; }
   const wasHidden = panel.hidden;
@@ -664,6 +741,7 @@ function renderCourses() {
   }
   const list = el('ul', { class: 'course-list' });
   for (const c of state.courses) {
+    const open = el('button', { class: 'btn btn-small', title: 'Open in Course Setup', onclick: () => requestMode('course', { courseId: c.id }) }, 'Open');
     const item = el('li', { class: 'course-item' }, el('span', { class: 'cname', title: c.name }, c.name));
     if (editing) {
       const pub = el('input', { type: 'checkbox', checked: !!c.published, disabled: !venue?.published && !c.published });
@@ -677,11 +755,11 @@ function renderCourses() {
       });
       item.append(
         el('label', { class: 'switch', title: pub.title }, pub, el('span', { class: 'faint' }, 'Pub')),
-        el('button', { class: 'btn btn-small btn-ghost', title: 'Rename', onclick: () => renameCourse(c) }, 'Rename'),
+        open,
         el('button', { class: 'btn btn-small btn-danger', title: 'Delete', onclick: () => deleteCourse(c) }, 'Delete'),
       );
     } else {
-      item.append(c.published ? el('span', { class: 'badge badge-ok' }, 'Published') : el('span', { class: 'badge' }, 'Private'));
+      item.append(c.published ? el('span', { class: 'badge badge-ok' }, 'Published') : el('span', { class: 'badge' }, 'Private'), open);
     }
     list.append(item);
   }
@@ -696,17 +774,7 @@ async function addCourse() {
     const c = await state.store.createCourse(state.selectedId, { name });
     state.courses.push(c);
     renderCourses();
-    toast('Course added. Layout tools arrive with Course Setup mode.');
-  } catch (e) { toast(e.message, { error: true }); }
-}
-
-async function renameCourse(c) {
-  const name = await promptDialog({ title: 'Rename course', label: 'Course name', value: c.name });
-  if (!name || name === c.name) return;
-  try {
-    const saved = await state.store.updateCourse(c.id, { name });
-    state.courses = state.courses.map((x) => (x.id === c.id ? saved : x));
-    renderCourses();
+    toast('Course added. Click "Open" to lay it out in Course Setup.');
   } catch (e) { toast(e.message, { error: true }); }
 }
 

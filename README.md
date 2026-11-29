@@ -9,7 +9,7 @@ Plan rallycross venues and courses on satellite imagery, then share them with yo
 | Step | Mode | Status |
 |---|---|---|
 | 1 | Foundation + Location Setup (accounts, venues, sharing) | Done |
-| 2 | Course Setup (path, cones, timing lights, trailers, grid, corner stations) | Planned |
+| 2 | Course Setup (path, cones, timing lights, trailers, grid, corner stations) | Done |
 | 3 | Export (layer toggles, info box, high-res PNG/PDF) | Planned |
 | 4 | Simulation (lap-time estimate) | Planned |
 
@@ -30,7 +30,21 @@ Plan rallycross venues and courses on satellite imagery, then share them with yo
 users/{uid}      email, displayName, status (pending|approved|denied), role (user|admin), createdAt
 venues/{id}      name, address, contact {name, phone, email}, notes,
                  bounds {north, south, east, west}, ownerId, ownerName, published, createdAt, updatedAt
-courses/{id}     venueId, ownerId, name, published, elements [], createdAt, updatedAt
+courses/{id}     venueId, ownerId, name, notes, published, elements [], createdAt, updatedAt
+```
+
+Course `elements` (positions in lat/lng, lengths in meters, headings in compass degrees):
+
+```
+path      points [{lat, lng}], smooth
+cone      lat, lng
+pointer   lat, lng, heading
+gate      lat, lng, heading, width (clear opening, default 8 ft)
+start     gate fields + lightDistance (default 4 ft), lightOffset, lightSpread
+finish    gate fields + lightDistance (default 1 ft), lightOffset, lightSpread
+timing_trailer / registration_trailer / parking / grid   lat, lng, heading, length, width, label
+station   lat, lng, label    (number is computed along the path from the start)
+custom    lat, lng, label, color
 ```
 
 ## One-time Firebase setup
