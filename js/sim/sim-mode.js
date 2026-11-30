@@ -1,10 +1,10 @@
 // Simulation mode: pick a vehicle and surface, estimate the run time, and play it back on the map.
 /* global L */
-import { el, clear, toast } from '../lib/dom.js?v=202611292356';
-import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611292356';
-import { TYPES, migrateElements, cloneElements } from '../course/elements.js?v=202611292356';
-import { boundsCenter } from '../lib/geo.js?v=202611292356';
-import { PRESETS, SURFACES, simulate } from './sim.js?v=202611292356';
+import { el, clear, toast } from '../lib/dom.js?v=202611300002';
+import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611300002';
+import { TYPES, migrateElements, cloneElements } from '../course/elements.js?v=202611300002';
+import { boundsCenter } from '../lib/geo.js?v=202611300002';
+import { PRESETS, SURFACES, simulate } from './sim.js?v=202611300002';
 
 const KEY = 'rxm.sim.settings';
 const MPH = 2.236936;
@@ -33,6 +33,14 @@ function speedColor(f) {
   const c = stops[i].map((a, k) => Math.round(a + (stops[i + 1][k] - a) * t));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
+
+const CAR_SVG = '<svg viewBox="0 0 20 36" width="16" height="29" aria-hidden="true">'
+  + '<rect x="1" y="1" width="18" height="34" rx="6" fill="#f26b1d" stroke="#111" stroke-width="1.5"/>'
+  + '<path d="M4 10 Q10 6 16 10 L15 14 H5 Z" fill="#1b1d21"/>'
+  + '<path d="M5 26 H15 L16 30 Q10 32 4 30 Z" fill="#1b1d21"/>'
+  + '<rect x="4" y="15" width="12" height="10" rx="2" fill="#ff9a5c"/>'
+  + '<rect x="3" y="2.5" width="4" height="2" rx="1" fill="#fff6d0"/><rect x="13" y="2.5" width="4" height="2" rx="1" fill="#fff6d0"/>'
+  + '</svg>';
 
 export function createSimMode({ map, store, sidebar, panel, hooks }) {
   const lmap = map.leaflet;
@@ -114,7 +122,10 @@ export function createSimMode({ map, store, sidebar, panel, hooks }) {
       L.polyline(seg, { color: speedColor(f), weight: 6, opacity: 0.95, interactive: false, lineCap: 'butt' }).addTo(layer);
     }
     // Slowest corner marker
-    S.car = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="sim-car"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, zIndexOffset: 2000 }).addTo(layer);
+    S.car = L.marker([0, 0], {
+      icon: L.divIcon({ className: 'sim-car-wrap', html: `<div class="sim-car">${CAR_SVG}</div><div class="sim-speed"></div>`, iconSize: [0, 0], iconAnchor: [0, 0] }),
+      interactive: false, zIndexOffset: 2000,
+    }).addTo(layer);
     placeCar(S.playT);
   }
 
@@ -124,7 +135,10 @@ export function createSimMode({ map, store, sidebar, panel, hooks }) {
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (s[mid].t <= t) lo = mid; else hi = mid; }
     const a = s[lo]; const b = s[hi];
     const f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
-    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, v: a.v + (b.v - a.v) * f, s: a.s + (b.s - a.s) * f };
+    // Heading over a few meters around the car, so the icon turns smoothly.
+    const p0 = s[Math.max(0, lo - 2)]; const p1 = s[Math.min(s.length - 1, hi + 2)];
+    const heading = (Math.atan2(p1.x - p0.x, p1.y - p0.y) * 180) / Math.PI;
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, v: a.v + (b.v - a.v) * f, s: a.s + (b.s - a.s) * f, heading };
   }
 
   function placeCar(t) {
@@ -132,6 +146,13 @@ export function createSimMode({ map, store, sidebar, panel, hooks }) {
     const q = sampleAt(t);
     const ll = S.result.frame.toLL(q);
     S.car.setLatLng([ll.lat, ll.lng]);
+    const node = S.car.getElement();
+    if (node) {
+      const body = node.querySelector('.sim-car');
+      if (body) body.style.transform = `translate(-50%, -50%) rotate(${q.heading}deg)`;
+      const tag = node.querySelector('.sim-speed');
+      if (tag) { tag.hidden = S.settings.showSpeed === false; tag.textContent = speedText(q.v); }
+    }
     const clock = document.getElementById('sim-clock');
     if (clock) {
       const timing = Math.max(0, Math.min(t, S.result.tEnd) - S.result.tStart);
@@ -312,6 +333,9 @@ export function createSimMode({ map, store, sidebar, panel, hooks }) {
           el('button', { class: 'btn btn-primary', id: 'sim-play', onclick: () => (S.anim ? stop() : play()) }, 'Play run'),
           el('select', { 'aria-label': 'Playback speed', onchange: (e) => { S.rate = parseFloat(e.target.value); } },
             [1, 2, 4, 8].map((x) => el('option', { value: x, selected: x === S.rate }, `${x}× speed`)))),
+        el('label', { class: 'check', style: 'margin-top:10px' },
+          el('input', { type: 'checkbox', checked: S.settings.showSpeed !== false, onchange: (e) => { S.settings.showSpeed = e.target.checked; save(S.settings); placeCar(S.playT); } }),
+          ' Show speed next to the car'),
         el('div', { class: 'faint', id: 'sim-clock', style: 'margin-top:8px' }, '')),
       el('div', { class: 'panel-section' },
         el('h3', {}, 'Compare vehicles', el('button', { class: 'btn btn-small', onclick: runCompare }, S.compare ? 'Refresh' : 'Compare')),

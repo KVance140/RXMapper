@@ -328,7 +328,10 @@ label.export-check { display: flex; padding: 3px 0; font-size: 13px; }
 .leaflet-layer.grayscale { filter: grayscale(1) brightness(.85); }
 
 /* ---------- Simulation ---------- */
-.sim-car { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.6), 0 2px 8px rgba(0,0,0,.5); box-sizing: border-box; }
+.sim-car-wrap { background: none; border: 0; }
+.sim-car { position: absolute; left: 0; top: 0; line-height: 0; transform: translate(-50%, -50%); filter: drop-shadow(0 1px 3px rgba(0,0,0,.7)); }
+.sim-speed { position: absolute; left: 16px; top: -26px; white-space: nowrap; background: rgba(20,22,26,.88); color: #fff; font: 600 12px/1 Inter, system-ui, sans-serif; padding: 4px 6px; border-radius: 4px; border-left: 3px solid var(--accent); font-variant-numeric: tabular-nums; pointer-events: none; }
+.sim-speed[hidden] { display: none; }
 .sim-time { font-size: 40px; font-weight: 700; letter-spacing: -.02em; color: var(--accent); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .sim-chart { display: block; width: 100%; height: 150px; }
 .sim-legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted, #888); margin-top: 6px; }

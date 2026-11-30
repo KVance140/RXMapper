@@ -1,5 +1,5 @@
 // Sign in / sign up / reset modals and the user menu in the top bar.
-import { el, clear, openModal, toast, initials, promptDialog } from '../lib/dom.js?v=202611292356';
+import { el, clear, openModal, toast, initials, promptDialog } from '../lib/dom.js?v=202611300002';
 
 export function openAuthModal(store, startMode = 'signin') {
   return openModal((close) => {

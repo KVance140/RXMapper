@@ -7,8 +7,8 @@
 //  4. Backward pass: brake early enough to make every corner (friction ellipse).
 //  5. Time = sum of ds / v. Timing runs from the start lights to the finish lights,
 //     with the car launching from rest at the start gate.
-import { projectOnPolyline, polylineLength } from '../course/geometry.js?v=202611292356';
-import { analyze, timingLights } from '../course/elements.js?v=202611292356';
+import { projectOnPolyline, polylineLength } from '../course/geometry.js?v=202611300002';
+import { analyze, timingLights } from '../course/elements.js?v=202611300002';
 
 const G = 9.81;
 const HP_W = 745.7;
