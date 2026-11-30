@@ -1,14 +1,14 @@
 // RX Mapper app controller: state, sidebar, venue panel, modes, and edit/view toggle.
-import { createStore } from './store/store.js?v=202611300045';
-import { createMap } from './ui/map.js?v=202611300045';
-import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300045';
-import { openAdminModal } from './ui/admin.js?v=202611300045';
-import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300045';
-import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300045';
-import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300045';
-import { createCourseMode } from './course/course-mode.js?v=202611300045';
-import { createExportMode } from './export/export-mode.js?v=202611300045';
-import { createSimMode } from './sim/sim-mode.js?v=202611300045';
+import { createStore } from './store/store.js?v=202611300053';
+import { createMap } from './ui/map.js?v=202611300053';
+import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300053';
+import { openAdminModal } from './ui/admin.js?v=202611300053';
+import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300053';
+import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300053';
+import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300053';
+import { createCourseMode } from './course/course-mode.js?v=202611300053';
+import { createExportMode } from './export/export-mode.js?v=202611300053';
+import { createSimMode } from './sim/sim-mode.js?v=202611300053';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
@@ -323,13 +323,11 @@ function wireSearch() {
     const coords = parseCoords(q);
     if (coords) { map.flyTo(coords.lat, coords.lng, 17); return; }
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&q=${encodeURIComponent(q)}`;
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      const data = await res.json();
+      const data = await searchPlaces(q);
       clear(results);
       if (!data.length) { results.append(el('div', { class: 'faint', style: 'padding:8px 10px' }, 'No places found.')); }
       for (const r of data) {
-        results.append(el('button', { type: 'button', onclick: () => { results.hidden = true; map.flyTo(+r.lat, +r.lon, 17); } }, r.display_name));
+        results.append(el('button', { type: 'button', onclick: () => { results.hidden = true; map.flyTo(r.lat, r.lng, r.zoom); } }, r.label));
       }
       results.hidden = false;
     } catch {
@@ -337,6 +335,26 @@ function wireSearch() {
     }
   });
   document.addEventListener('click', (e) => { if (!form.contains(e.target)) results.hidden = true; });
+}
+
+// Place search, US only. Esri's geocoder knows rural house numbers on highways
+// (for example "35900 MO-10") that OpenStreetMap often lacks; OpenStreetMap is the fallback.
+const AREA_TYPES = new Set(['Locality', 'Postal', 'PostalExt', 'Subregion', 'Region', 'Zone', 'Neighborhood', 'District']);
+async function searchPlaces(q) {
+  try {
+    const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&countryCode=USA&maxLocations=5&outFields=Addr_type&singleLine=${encodeURIComponent(q)}`;
+    const j = await (await fetch(url)).json();
+    const hits = (j.candidates || []).filter((c) => c.score >= 80).map((c) => ({
+      label: c.address, lat: c.location.y, lng: c.location.x,
+      zoom: AREA_TYPES.has(c.attributes?.Addr_type) ? 13 : 17,
+    }));
+    const seen = new Set();
+    const unique = hits.filter((h) => !seen.has(h.label) && seen.add(h.label));
+    if (unique.length) return unique;
+  } catch { /* fall back to OpenStreetMap */ }
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&q=${encodeURIComponent(q)}`;
+  const data = await (await fetch(url, { headers: { Accept: 'application/json' } })).json();
+  return data.map((r) => ({ label: r.display_name, lat: +r.lat, lng: +r.lon, zoom: 17 }));
 }
 
 async function reverseGeocode({ lat, lng }) {

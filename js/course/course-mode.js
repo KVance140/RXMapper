@@ -1,15 +1,15 @@
 // Course Setup mode: place and edit course elements on the venue.
 /* global L */
-import { el, clear, toast, confirmDialog, promptDialog } from '../lib/dom.js?v=202611300045';
-import { formatLength, formatShort, lengthUnit, toUnit, fromUnit } from '../lib/units.js?v=202611300045';
-import { toLeafletBounds, boundsCenter } from '../lib/geo.js?v=202611300045';
+import { el, clear, toast, confirmDialog, promptDialog } from '../lib/dom.js?v=202611300053';
+import { formatLength, formatShort, lengthUnit, toUnit, fromUnit } from '../lib/units.js?v=202611300053';
+import { toLeafletBounds, boundsCenter } from '../lib/geo.js?v=202611300053';
 import {
   TYPES, GROUPS, CUSTOM_COLORS, CONE_BASE, createElement, cloneElements, analyze, timingLights, newId,
   trailerLabel, migrateElements,
-} from './elements.js?v=202611300045';
+} from './elements.js?v=202611300053';
 import {
   makeFrame, dirVec, rightVec, headingOf, normHeading, boxCorners, offsetLL, projectOnPolyline, samplesAlong, metersPerPixel,
-} from './geometry.js?v=202611300045';
+} from './geometry.js?v=202611300053';
 
 const TOOLS = [
   { group: 'Course', items: [['path', 'Path']] },
