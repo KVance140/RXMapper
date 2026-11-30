@@ -16,4 +16,5 @@ export const FIREBASE_CONFIG = {
 };
 
 // Where the map opens when no venue is selected.
-export const DEFAULT_VIEW = { lat: 38.9262441, lng: -95.6791457, zoom: 16 };
+// Opening view: the Topeka, Lawrence, and Kansas City area.
+export const DEFAULT_VIEW = { lat: 39.03, lng: -95.15, zoom: 10, bounds: { south: 38.88, west: -95.78, north: 39.22, east: -94.48 } };

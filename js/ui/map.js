@@ -1,8 +1,8 @@
 // Leaflet map: satellite imagery, venue outlines, and the editable venue rectangle.
 /* global L */
-import { DEFAULT_VIEW } from '../config.js?v=202611300002';
-import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds } from '../lib/geo.js?v=202611300002';
-import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611300002';
+import { DEFAULT_VIEW } from '../config.js?v=202611300016';
+import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds } from '../lib/geo.js?v=202611300016';
+import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611300016';
 
 const ESRI_ATTR = 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
 
@@ -15,6 +15,10 @@ export function createMap(container, { onVenueClick } = {}) {
     preferCanvas: false,
   });
   L.control.zoom({ position: 'bottomright' }).addTo(map);
+  if (DEFAULT_VIEW.bounds) {
+    const b = DEFAULT_VIEW.bounds;
+    map.fitBounds([[b.south, b.west], [b.north, b.east]], { animate: false });
+  }
 
   const imagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxNativeZoom: 19, maxZoom: 21, attribution: ESRI_ATTR, crossOrigin: 'anonymous',
@@ -25,6 +29,17 @@ export function createMap(container, { onVenueClick } = {}) {
   const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
     maxNativeZoom: 19, maxZoom: 21, crossOrigin: 'anonymous',
   });
+
+  // Labels: the button shows roads and labels at any zoom. When zoomed out past
+  // venue scale, city names and state lines turn on by themselves for navigation.
+  const OVERVIEW_ZOOM = 13;
+  let manualLabels = false;
+  const setLayer = (layer, on) => { if (on && !map.hasLayer(layer)) layer.addTo(map); else if (!on && map.hasLayer(layer)) map.removeLayer(layer); };
+  function syncLabels() {
+    setLayer(labels, manualLabels || map.getZoom() <= OVERVIEW_ZOOM);
+    setLayer(roads, manualLabels);
+  }
+  map.on('zoomend', syncLabels);
 
   // Labels toggle control
   const LabelsControl = L.Control.extend({
@@ -37,9 +52,9 @@ export function createMap(container, { onVenueClick } = {}) {
       btn.title = 'Show road names and place labels';
       L.DomEvent.disableClickPropagation(div);
       btn.addEventListener('click', () => {
-        const on = !map.hasLayer(labels);
-        if (on) { roads.addTo(map); labels.addTo(map); } else { map.removeLayer(roads); map.removeLayer(labels); }
-        btn.classList.toggle('active', on);
+        manualLabels = !manualLabels;
+        syncLabels();
+        btn.classList.toggle('active', manualLabels);
       });
       const gray = L.DomUtil.create('button', '', div);
       gray.type = 'button';
@@ -61,6 +76,7 @@ export function createMap(container, { onVenueClick } = {}) {
     },
   });
   new LabelsControl().addTo(map);
+  syncLabels();
 
   // Scale bar follows the unit setting
   let scale = null;
