@@ -1,14 +1,14 @@
 // RX Mapper app controller: state, sidebar, venue panel, modes, and edit/view toggle.
-import { createStore } from './store/store.js?v=202611300037';
-import { createMap } from './ui/map.js?v=202611300037';
-import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300037';
-import { openAdminModal } from './ui/admin.js?v=202611300037';
-import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300037';
-import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300037';
-import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300037';
-import { createCourseMode } from './course/course-mode.js?v=202611300037';
-import { createExportMode } from './export/export-mode.js?v=202611300037';
-import { createSimMode } from './sim/sim-mode.js?v=202611300037';
+import { createStore } from './store/store.js?v=202611300045';
+import { createMap } from './ui/map.js?v=202611300045';
+import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300045';
+import { openAdminModal } from './ui/admin.js?v=202611300045';
+import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300045';
+import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300045';
+import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300045';
+import { createCourseMode } from './course/course-mode.js?v=202611300045';
+import { createExportMode } from './export/export-mode.js?v=202611300045';
+import { createSimMode } from './sim/sim-mode.js?v=202611300045';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
@@ -323,7 +323,7 @@ function wireSearch() {
     const coords = parseCoords(q);
     if (coords) { map.flyTo(coords.lat, coords.lng, 17); return; }
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`;
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&q=${encodeURIComponent(q)}`;
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
       const data = await res.json();
       clear(results);

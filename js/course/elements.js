@@ -1,6 +1,6 @@
 // Course element types, defaults, and derived values (path geometry, station numbers, counts).
-import { FT } from '../lib/units.js?v=202611300037';
-import { makeFrame, smoothXY, polylineLength, projectOnPolyline, offsetLL } from './geometry.js?v=202611300037';
+import { FT } from '../lib/units.js?v=202611300045';
+import { makeFrame, smoothXY, polylineLength, projectOnPolyline, offsetLL } from './geometry.js?v=202611300045';
 
 export const CONE_BASE = 10.5 * 0.0254; // 10.5 in square base
 

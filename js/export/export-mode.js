@@ -1,10 +1,10 @@
 // Export mode: choose a frame on the map, layers, info box, and download a high-quality image or PDF.
 /* global L */
-import { el, clear, toast } from '../lib/dom.js?v=202611300037';
-import { onUnitsChange } from '../lib/units.js?v=202611300037';
-import { TYPES, migrateElements, cloneElements, analyze } from '../course/elements.js?v=202611300037';
-import { boxCorners } from '../course/geometry.js?v=202611300037';
-import { LAYERS, INFO_FIELDS, renderExport, computeLayout, mercX, mercY } from './render.js?v=202611300037';
+import { el, clear, toast } from '../lib/dom.js?v=202611300045';
+import { onUnitsChange } from '../lib/units.js?v=202611300045';
+import { TYPES, migrateElements, cloneElements, analyze } from '../course/elements.js?v=202611300045';
+import { boxCorners } from '../course/geometry.js?v=202611300045';
+import { LAYERS, INFO_FIELDS, renderExport, computeLayout, mercX, mercY } from './render.js?v=202611300045';
 
 const FORMATS = {
   square: { label: 'Square', ratio: 1, sizes: { standard: [1080, 1080], high: [2160, 2160], max: [4096, 4096] } },
