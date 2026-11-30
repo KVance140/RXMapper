@@ -30,12 +30,13 @@ service cloud.firestore {
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() <= 80;
 
-      // Users may change their own display name; admins may change anything.
+      // Users may change their own display name and SCCA region; admins may change anything.
       allow update: if isAdmin()
         || (signedIn() && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'region'])
             && request.resource.data.displayName is string
-            && request.resource.data.displayName.size() <= 80);
+            && request.resource.data.displayName.size() <= 80
+            && (!('region' in request.resource.data) || request.resource.data.region == null || request.resource.data.region is int));
 
       allow delete: if isAdmin();
     }

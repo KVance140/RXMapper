@@ -1,8 +1,9 @@
 // Export renderer: draws satellite tiles, course elements, and overlays onto a canvas.
 // Everything is drawn from data (not screenshotted), so output is sharp at any size.
-import { CONE_BASE, TYPES, analyze, timingLights, trailerLabel } from '../course/elements.js?v=202611300053';
-import { boxCorners, offsetLL, samplesAlong } from '../course/geometry.js?v=202611300053';
-import { getUnits, formatLength } from '../lib/units.js?v=202611300053';
+import { REGIONS, regionLabel, eventLabel } from '../lib/regions.js?v=202611300116';
+import { CONE_BASE, TYPES, analyze, timingLights, trailerLabel } from '../course/elements.js?v=202611300116';
+import { boxCorners, offsetLL, samplesAlong } from '../course/geometry.js?v=202611300116';
+import { getUnits, formatLength } from '../lib/units.js?v=202611300116';
 
 const TILE = 256;
 const IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile';
@@ -37,6 +38,8 @@ export const INFO_FIELDS = [
   { key: 'name', label: 'Venue name', default: true },
   { key: 'address', label: 'Address', default: true },
   { key: 'course', label: 'Course name', default: false },
+  { key: 'region', label: 'SCCA region', default: false },
+  { key: 'events', label: 'Event type', default: false },
   { key: 'stats', label: 'Course length & cone count', default: false },
   { key: 'contact', label: 'Contact', default: false },
   { key: 'notes', label: 'Venue notes', default: false },
@@ -160,6 +163,13 @@ function infoLines(venue, course, info, fields) {
   if (fields.name && venue.name) out.push({ text: venue.name, kind: 'title' });
   if (fields.course && course?.name) out.push({ text: course.name, kind: 'sub' });
   if (fields.address && venue.address) out.push({ text: venue.address, kind: 'body' });
+  const tags = [];
+  if (fields.region && venue.region != null && REGIONS[venue.region]) tags.push(`SCCA ${regionLabel(venue.region)}`);
+  if (fields.events) {
+    const ev = course?.eventTypes?.length ? course.eventTypes : (venue.eventTypes || []);
+    if (ev.length) tags.push(ev.map(eventLabel).join(' & '));
+  }
+  if (tags.length) out.push({ text: tags.join(' · '), kind: 'meta' });
   if (fields.stats && course) {
     const parts = [];
     if (info.length) parts.push(`Course ${formatLength(info.length)}`);

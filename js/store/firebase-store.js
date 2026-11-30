@@ -110,10 +110,22 @@ export async function createFirebaseStore(config) {
     signOut: wrap(async () => { await signOut(auth); }),
     resetPassword: wrap(async (email) => { await sendPasswordResetEmail(auth, email.trim()); }),
 
-    updateProfile: wrap(async ({ displayName }) => {
-      await updateDoc(doc(db, 'users', uid()), { displayName: displayName.trim() });
-      await updateProfile(auth.currentUser, { displayName: displayName.trim() });
+    // patch: { displayName?, region? }. Also refreshes the owner name/region shown on the user's venues.
+    updateProfile: wrap(async (patch) => {
+      const upd = {};
+      if (patch.displayName !== undefined) upd.displayName = patch.displayName.trim();
+      if (patch.region !== undefined) upd.region = patch.region ?? null;
+      await updateDoc(doc(db, 'users', uid()), upd);
+      if (upd.displayName) await updateProfile(auth.currentUser, { displayName: upd.displayName });
       await loadProfile(auth.currentUser);
+      if (isApproved()) {
+        const mine = await getDocs(query(collection(db, 'venues'), where('ownerId', '==', uid())));
+        if (mine.size) {
+          const batch = writeBatch(db);
+          mine.docs.forEach((d) => batch.update(d.ref, { ownerName: profile.displayName || profile.email, ownerRegion: profile.region ?? null }));
+          await batch.commit();
+        }
+      }
       emit();
     }),
 
@@ -147,7 +159,7 @@ export async function createFirebaseStore(config) {
     createVenue: wrap(async (data) => {
       const ref = doc(collection(db, 'venues'));
       const venue = {
-        ...data, ownerId: uid(), ownerName: profile.displayName || profile.email,
+        ...data, ownerId: uid(), ownerName: profile.displayName || profile.email, ownerRegion: profile.region ?? null,
         published: !!data.published, createdAt: Date.now(), updatedAt: Date.now(),
       };
       delete venue.id;

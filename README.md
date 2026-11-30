@@ -28,10 +28,11 @@ Plan rallycross venues and courses on satellite imagery, then share them with yo
 ### Data model (Firestore)
 
 ```
-users/{uid}      email, displayName, status (pending|approved|denied), role (user|admin), createdAt
+users/{uid}      email, displayName, status (pending|approved|denied), role (user|admin), region (SCCA region #), createdAt
 venues/{id}      name, address, contact {name, phone, email}, notes,
-                 bounds {north, south, east, west}, ownerId, ownerName, published, createdAt, updatedAt
-courses/{id}     venueId, ownerId, name, notes, published, elements [], createdAt, updatedAt
+                 bounds {north, south, east, west}, region (SCCA region #), eventTypes [rallycross|autocross],
+                 ownerId, ownerName, ownerRegion, published, createdAt, updatedAt
+courses/{id}     venueId, ownerId, name, notes, eventTypes [], published, elements [], createdAt, updatedAt
 ```
 
 Course `elements` (positions in lat/lng, lengths in meters, headings in compass degrees):
@@ -48,6 +49,10 @@ parking / grid / restricted   lat, lng, heading, length, width, label
 station   lat, lng, label    (number is computed along the path from the start)
 custom    lat, lng, label, color
 ```
+
+### SCCA regions
+
+`js/lib/regions.js` lists every SCCA region and the states it covers. It was built from scca.com's *Find Your Region* page: the region list by division, plus the "Area Regions" SCCA returns for a ZIP code in every 3-digit ZIP prefix. If SCCA adds or renames regions, that file needs regenerating.
 
 ## One-time Firebase setup
 

@@ -1,14 +1,16 @@
 // RX Mapper app controller: state, sidebar, venue panel, modes, and edit/view toggle.
-import { createStore } from './store/store.js?v=202611300053';
-import { createMap } from './ui/map.js?v=202611300053';
-import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300053';
-import { openAdminModal } from './ui/admin.js?v=202611300053';
-import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300053';
-import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300053';
-import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300053';
-import { createCourseMode } from './course/course-mode.js?v=202611300053';
-import { createExportMode } from './export/export-mode.js?v=202611300053';
-import { createSimMode } from './sim/sim-mode.js?v=202611300053';
+import { createStore } from './store/store.js?v=202611300116';
+import { createMap } from './ui/map.js?v=202611300116';
+import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300116';
+import { openAdminModal } from './ui/admin.js?v=202611300116';
+import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300116';
+import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300116';
+import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300116';
+import { createCourseMode } from './course/course-mode.js?v=202611300116';
+import { createExportMode } from './export/export-mode.js?v=202611300116';
+import { regionPicker, eventTypeChecks, tagPills, regionTag } from './ui/tags.js?v=202611300116';
+import { REGIONS, STATES, regionsInState, regionLabel, EVENT_TYPES } from './lib/regions.js?v=202611300116';
+import { createSimMode } from './sim/sim-mode.js?v=202611300116';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
@@ -31,6 +33,8 @@ const state = {
   search: '',
   courses: [],
   dismissedOverlaps: new Set(),
+  filterRegion: '',  // region number as string, or '' for any
+  filterEvent: '',   // 'rallycross' | 'autocross' | ''
 };
 
 let map;
@@ -376,6 +380,8 @@ function visibleVenues() {
   else if (state.listTab === 'published') list = list.filter((v) => v.published);
   const q = state.search.trim().toLowerCase();
   if (q) list = list.filter((v) => `${v.name} ${v.address || ''} ${v.ownerName || ''}`.toLowerCase().includes(q));
+  if (state.filterRegion) list = list.filter((v) => String(v.region ?? '') === state.filterRegion);
+  if (state.filterEvent) list = list.filter((v) => (v.eventTypes || []).includes(state.filterEvent));
   return list;
 }
 
@@ -394,11 +400,24 @@ function renderSidebar() {
   const search = el('input', { type: 'search', placeholder: 'Filter venues', value: state.search, 'aria-label': 'Filter venues' });
   search.addEventListener('input', () => { state.search = search.value; renderVenueList(list); });
 
+  // Tag filters: region (only regions used by venues you can see) and event type.
+  const used = [...new Set(state.venues.map((v) => v.region).filter((r) => r != null && REGIONS[r]))]
+    .sort((a, b) => regionLabel(a).localeCompare(regionLabel(b)));
+  const regionFilter = el('select', { 'aria-label': 'Filter by SCCA region' },
+    el('option', { value: '' }, 'Any region'),
+    used.map((r) => el('option', { value: String(r), selected: String(r) === state.filterRegion }, regionLabel(r))));
+  regionFilter.addEventListener('change', () => { state.filterRegion = regionFilter.value; renderVenueList(list); renderCourses(); });
+  const eventFilter = el('select', { 'aria-label': 'Filter by event type' },
+    el('option', { value: '' }, 'Any event'),
+    EVENT_TYPES.map(([k, label]) => el('option', { value: k, selected: k === state.filterEvent }, label)));
+  eventFilter.addEventListener('change', () => { state.filterEvent = eventFilter.value; renderVenueList(list); renderCourses(); });
+
   side.append(el('div', { class: 'side-head' },
     el('h2', {}, 'Venues', newBtn),
     tabsDef.length > 1 ? el('div', { class: 'tabs' }, tabsDef.map(([key, label]) =>
       el('button', { class: state.listTab === key ? 'active' : '', onclick: () => { state.listTab = key; state._tabChosen = true; renderSidebar(); } }, label))) : null,
     search,
+    el('div', { class: 'filter-row' }, regionFilter, eventFilter),
   ));
 
   const list = el('ul', { class: 'venue-list' });
@@ -439,7 +458,8 @@ function renderVenueList(list) {
     el('div', { class: 'name' }, el('span', {}, v.name || 'Untitled venue'),
       v.published ? el('span', { class: 'badge badge-ok' }, 'Published') : el('span', { class: 'badge' }, 'Private')),
     el('div', { class: 'meta' }, [v.address, formatArea(area)].filter(Boolean).join(' · ')),
-    state.listTab !== 'mine' && v.ownerName ? el('div', { class: 'meta' }, `By ${v.ownerName}`) : null,
+    (v.region != null || v.eventTypes?.length) ? el('div', { class: 'tags' }, tagPills(v.region, v.eventTypes)) : null,
+    state.listTab !== 'mine' && v.ownerName ? el('div', { class: 'meta owner' }, `By ${v.ownerName}`, regionTag(v.ownerRegion)) : null,
     ));
   }
 }
@@ -490,7 +510,7 @@ function loadDraftFromSelected() {
   state.draft = v ? structuredClone({
     name: v.name || '', address: v.address || '', notes: v.notes || '', published: !!v.published,
     contact: { name: v.contact?.name || '', phone: v.contact?.phone || '', email: v.contact?.email || '' },
-    bounds: v.bounds,
+    bounds: v.bounds, region: v.region ?? null, eventTypes: v.eventTypes || [],
   }) : null;
   state.dirty = false;
 }
@@ -509,7 +529,10 @@ async function startNewVenue() {
   state.isNew = true;
   state.courses = [];
   state.dismissedOverlaps = new Set();
-  state.draft = { name: '', address: '', notes: '', published: false, contact: { name: '', phone: '', email: '' }, bounds: map.defaultNewBounds() };
+  state.draft = {
+    name: '', address: '', notes: '', published: false, contact: { name: '', phone: '', email: '' }, bounds: map.defaultNewBounds(),
+    region: state.user?.region ?? null, eventTypes: ['rallycross'],
+  };
   state.dirty = true;
   $('panel').scrollTop = 0;
   setHash(null);
@@ -552,6 +575,7 @@ async function saveDraft() {
     name: d.name.trim(), address: d.address.trim(), notes: d.notes,
     contact: { name: d.contact.name.trim(), phone: d.contact.phone.trim(), email: d.contact.email.trim() },
     bounds: d.bounds, published: !!d.published,
+    region: d.region ?? null, eventTypes: d.eventTypes || [],
   };
   try {
     let saved;
@@ -624,7 +648,7 @@ function renderPanel() {
   const badges = el('div', { class: 'row', style: 'margin-top:8px; flex-wrap:wrap; justify-content:flex-start' });
   if (!state.isNew) {
     badges.append(venue?.published ? el('span', { class: 'badge badge-ok', style: 'flex:none' }, 'Published') : el('span', { class: 'badge', style: 'flex:none' }, 'Private'));
-    if (venue?.ownerName) badges.append(el('span', { class: 'faint', style: 'flex:none' }, `Owner: ${venue.ownerName}`));
+    if (venue?.ownerName) badges.append(el('span', { class: 'faint owner', style: 'flex:none' }, `Owner: ${venue.ownerName}`, regionTag(venue.ownerRegion)));
   }
   head.append(badges);
   if (state.editMode && !state.isNew && venue && !canEditVenue(venue)) {
@@ -662,10 +686,14 @@ function renderPanel() {
     details.append(
       el('label', { class: 'field' }, el('span', {}, 'Venue name *'), nameIn),
       el('label', { class: 'field' }, el('span', {}, 'Address'), el('div', { class: 'row' }, addrIn, fillBtn)),
+      el('div', { class: 'field' }, el('span', {}, 'SCCA region'), regionPicker({ value: d.region, onChange: (r) => { d.region = r; markDirty(); } })),
+      el('div', { class: 'field' }, el('span', {}, 'Event types'), eventTypeChecks({ value: d.eventTypes, onChange: (t) => { d.eventTypes = t; markDirty(); } })),
     );
   } else {
     details.append(el('div', { class: 'kv' },
       el('div', { class: 'k' }, 'Address'), el('div', {}, d.address || el('span', { class: 'faint' }, 'Not set')),
+      el('div', { class: 'k' }, 'Region'), el('div', {}, d.region != null && REGIONS[d.region] ? regionLabel(d.region) : el('span', { class: 'faint' }, 'Not set')),
+      el('div', { class: 'k' }, 'Events'), el('div', {}, d.eventTypes?.length ? el('span', { class: 'tags' }, tagPills(null, d.eventTypes)) : el('span', { class: 'faint' }, 'Not set')),
     ));
   }
   const c = boundsCenter(d.bounds);
@@ -792,9 +820,13 @@ function renderCourses() {
     return;
   }
   const list = el('ul', { class: 'course-list' });
-  for (const c of state.courses) {
+  const courseEvents = (c) => (c.eventTypes?.length ? c.eventTypes : (venue?.eventTypes || []));
+  const shown = state.filterEvent ? state.courses.filter((c) => courseEvents(c).includes(state.filterEvent)) : state.courses;
+  if (!shown.length) sec.append(el('p', { class: 'faint', style: 'margin:0' }, 'No courses match the event filter.'));
+  for (const c of shown) {
     const open = el('button', { class: 'btn btn-small', title: 'Open in Course Setup', onclick: () => requestMode('course', { courseId: c.id }) }, 'Open');
-    const item = el('li', { class: 'course-item' }, el('span', { class: 'cname', title: c.name }, c.name));
+    const item = el('li', { class: 'course-item' }, el('span', { class: 'cname', title: c.name }, c.name,
+      c.eventTypes?.length ? el('span', { class: 'tags' }, tagPills(null, c.eventTypes)) : null));
     if (editing) {
       const pub = el('input', { type: 'checkbox', checked: !!c.published, disabled: !venue?.published && !c.published });
       pub.title = venue?.published ? 'Publish this course' : 'Publish the venue first';
@@ -823,7 +855,7 @@ async function addCourse() {
   const name = await promptDialog({ title: 'New course', label: 'Course name', placeholder: 'e.g. Spring Points Event #1', confirmText: 'Add course' });
   if (!name) return;
   try {
-    const c = await state.store.createCourse(state.selectedId, { name });
+    const c = await state.store.createCourse(state.selectedId, { name, eventTypes: [...(selectedVenue()?.eventTypes || [])] });
     state.courses.push(c);
     renderCourses();
     toast('Course added. Click "Open" to lay it out in Course Setup.');

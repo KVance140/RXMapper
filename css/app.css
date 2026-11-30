@@ -350,3 +350,16 @@ label.export-check { display: flex; padding: 3px 0; font-size: 13px; }
 .venue-pin .name { font: 600 13px/1.2 Inter, system-ui, sans-serif; color: #fff; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 4px #000; }
 .venue-pin.sel .dot { width: 18px; height: 18px; border-width: 3px; }
 .venue-pin:hover .name { text-decoration: underline; }
+
+/* Region and event-type tags */
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tag { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 4px; white-space: nowrap; background: rgba(255,255,255,.08); color: #d6d9de; border: 1px solid rgba(255,255,255,.14); }
+.tag-region { background: rgba(242,107,29,.14); color: #ffb48a; border-color: rgba(242,107,29,.4); }
+.tag-rallycross { background: rgba(120,170,90,.16); color: #b8dca0; border-color: rgba(120,170,90,.45); }
+.tag-autocross { background: rgba(80,150,220,.16); color: #a9cff2; border-color: rgba(80,150,220,.45); }
+.owner { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.region-picker { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.filter-row select { min-width: 0; }
+.course-item .cname { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.course-item .cname .tags { margin-top: 0; }

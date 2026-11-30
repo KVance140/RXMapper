@@ -1,5 +1,6 @@
 // Sign in / sign up / reset modals and the user menu in the top bar.
-import { el, clear, openModal, toast, initials, promptDialog } from '../lib/dom.js?v=202611300053';
+import { el, clear, openModal, toast, initials, promptDialog } from '../lib/dom.js?v=202611300116';
+import { regionPicker, regionTag } from './tags.js?v=202611300116';
 
 export function openAuthModal(store, startMode = 'signin') {
   return openModal((close) => {
@@ -93,6 +94,7 @@ export function renderUserArea(container, { store, user, onAdmin }) {
   menu.append(el('div', { class: 'menu-head' },
     el('div', { style: 'font-weight:600' }, label),
     el('div', { class: 'faint' }, user.email),
+    user.region != null ? el('div', { style: 'margin-top:6px' }, regionTag(user.region)) : null,
     el('div', { style: 'margin-top:6px' }, statusBadge)));
   if (user.role === 'admin' && user.status === 'approved') {
     menu.append(el('button', { onclick: () => { menu.hidden = true; onAdmin(); } }, 'Manage accounts'));
@@ -105,6 +107,7 @@ export function renderUserArea(container, { store, user, onAdmin }) {
         if (v) { try { await store.updateProfile({ displayName: v }); toast('Name updated.'); } catch (e) { toast(e.message, { error: true }); } }
       },
     }, 'Change name'),
+    el('button', { onclick: () => { menu.hidden = true; openRegionModal(store, user); } }, user.region != null ? 'Change SCCA region' : 'Set SCCA region'),
     el('button', { onclick: async () => { menu.hidden = true; await store.signOut(); } }, 'Sign out'),
   );
 
@@ -113,4 +116,21 @@ export function renderUserArea(container, { store, user, onAdmin }) {
   const chip = el('div', { class: 'user-chip' }, btn, menu);
   openChip = chip;
   container.append(chip);
+}
+
+/** Pick the SCCA region the member belongs to. It is shown next to their name on venues. */
+export function openRegionModal(store, user) {
+  let region = user.region ?? null;
+  return openModal((close) => el('div', {},
+    el('div', { class: 'modal-head' }, el('h2', {}, 'Your SCCA region')),
+    el('div', { class: 'modal-body' },
+      el('p', { class: 'muted', style: 'margin:0 0 12px' }, 'Pick your state, then the region you belong to. It shows next to your name on your venues.'),
+      regionPicker({ value: region, onChange: (r) => { region = r; } })),
+    el('div', { class: 'modal-foot' },
+      el('button', { class: 'btn', onclick: () => close() }, 'Cancel'),
+      el('button', { class: 'btn btn-primary', onclick: async (e) => {
+        e.target.disabled = true;
+        try { await store.updateProfile({ region }); toast(region != null ? 'Region saved.' : 'Region cleared.'); close(); }
+        catch (err) { toast(err.message, { error: true }); e.target.disabled = false; }
+      } }, 'Save'))));
 }

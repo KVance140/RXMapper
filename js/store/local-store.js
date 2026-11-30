@@ -84,11 +84,16 @@ export function createLocalStore() {
       throw new Error('Password reset email is only available once Firebase is connected.');
     },
 
-    async updateProfile({ displayName }) {
+    async updateProfile(patch) {
       const users = load(K.users);
-      if (!users[currentUid]) throw new Error('Not signed in.');
-      users[currentUid].displayName = displayName.trim();
+      const u = users[currentUid];
+      if (!u) throw new Error('Not signed in.');
+      if (patch.displayName !== undefined) u.displayName = patch.displayName.trim();
+      if (patch.region !== undefined) u.region = patch.region ?? null;
       save(K.users, users);
+      const venues = load(K.venues);
+      for (const v of Object.values(venues)) if (v.ownerId === currentUid) { v.ownerName = u.displayName || u.email; v.ownerRegion = u.region ?? null; }
+      save(K.venues, venues);
       emit();
     },
 
@@ -131,7 +136,7 @@ export function createLocalStore() {
       const venues = load(K.venues);
       const id = newId();
       const user = me();
-      venues[id] = { ...data, id, ownerId: currentUid, ownerName: user.displayName || user.email, published: !!data.published, createdAt: Date.now(), updatedAt: Date.now() };
+      venues[id] = { ...data, id, ownerId: currentUid, ownerName: user.displayName || user.email, ownerRegion: user.region ?? null, published: !!data.published, createdAt: Date.now(), updatedAt: Date.now() };
       save(K.venues, venues);
       return venues[id];
     },

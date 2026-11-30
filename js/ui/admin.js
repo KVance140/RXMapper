@@ -1,5 +1,6 @@
 // Admin: approve, deny, and manage accounts.
-import { el, clear, openModal, toast, confirmDialog, formatDate } from '../lib/dom.js?v=202611300053';
+import { el, clear, openModal, toast, confirmDialog, formatDate } from '../lib/dom.js?v=202611300116';
+import { regionTag } from './tags.js?v=202611300116';
 
 export function openAdminModal(store, currentUser) {
   return openModal((close) => {
@@ -52,7 +53,7 @@ export function openAdminModal(store, currentUser) {
           }, makeAdmin ? 'Make admin' : 'Remove admin'));
         }
         return el('tr', {},
-          el('td', {}, el('div', { style: 'font-weight:600' }, u.displayName || '(no name)', u.role === 'admin' ? ' ' : '', u.role === 'admin' ? el('span', { class: 'badge badge-accent' }, 'Admin') : null),
+          el('td', {}, el('div', { style: 'font-weight:600' }, u.displayName || '(no name)', u.role === 'admin' ? ' ' : '', u.role === 'admin' ? el('span', { class: 'badge badge-accent' }, 'Admin') : null, u.region != null ? ' ' : '', regionTag(u.region)),
             el('div', { class: 'faint' }, u.email)),
           el('td', { class: 'muted' }, formatDate(u.createdAt)),
           actions);

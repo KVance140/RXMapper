@@ -1,15 +1,16 @@
 // Course Setup mode: place and edit course elements on the venue.
 /* global L */
-import { el, clear, toast, confirmDialog, promptDialog } from '../lib/dom.js?v=202611300053';
-import { formatLength, formatShort, lengthUnit, toUnit, fromUnit } from '../lib/units.js?v=202611300053';
-import { toLeafletBounds, boundsCenter } from '../lib/geo.js?v=202611300053';
+import { eventTypeChecks, tagPills } from '../ui/tags.js?v=202611300116';
+import { el, clear, toast, confirmDialog, promptDialog } from '../lib/dom.js?v=202611300116';
+import { formatLength, formatShort, lengthUnit, toUnit, fromUnit } from '../lib/units.js?v=202611300116';
+import { toLeafletBounds, boundsCenter } from '../lib/geo.js?v=202611300116';
 import {
   TYPES, GROUPS, CUSTOM_COLORS, CONE_BASE, createElement, cloneElements, analyze, timingLights, newId,
   trailerLabel, migrateElements,
-} from './elements.js?v=202611300053';
+} from './elements.js?v=202611300116';
 import {
   makeFrame, dirVec, rightVec, headingOf, normHeading, boxCorners, offsetLL, projectOnPolyline, samplesAlong, metersPerPixel,
-} from './geometry.js?v=202611300053';
+} from './geometry.js?v=202611300116';
 
 const TOOLS = [
   { group: 'Course', items: [['path', 'Path']] },
@@ -123,6 +124,7 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     S.course = course;
     S.draft = course ? {
       name: course.name || '', notes: course.notes || '', published: !!course.published,
+      eventTypes: course.eventTypes || [],
       elements: migrateElements(cloneElements(course.elements)),
     } : null;
     S.dirty = false;
@@ -849,11 +851,13 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
       pub.addEventListener('change', () => { d.published = pub.checked; markDirty(); });
       details.append(
         el('label', { class: 'field' }, el('span', {}, 'Course name'), name),
+        el('div', { class: 'field' }, el('span', {}, 'Event types'), eventTypeChecks({ value: d.eventTypes, onChange: (t) => { d.eventTypes = t; markDirty(); } })),
         el('label', { class: 'field' }, el('span', {}, 'Notes'), notes),
         el('label', { class: 'switch', title: S.venue.published ? '' : 'Publish the venue first' }, pub, el('span', {}, 'Published')),
         !S.venue.published ? el('p', { class: 'faint', style: 'margin:6px 0 0' }, 'Publish the venue (Location mode) before publishing courses.') : null,
       );
     } else {
+      if (d.eventTypes?.length) details.append(el('div', { class: 'tags', style: 'margin-bottom:8px' }, tagPills(null, d.eventTypes)));
       details.append(d.notes ? el('div', { class: 'readonly-block' }, d.notes) : el('span', { class: 'faint' }, 'No notes.'));
     }
     out.push(details);
@@ -936,7 +940,7 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     if (!S.draft.name.trim()) { toast('Give the course a name before saving.', { error: true }); return false; }
     try {
       const saved = await store.updateCourse(S.course.id, {
-        name: S.draft.name.trim(), notes: S.draft.notes, published: !!S.draft.published, elements: cloneElements(els()),
+        name: S.draft.name.trim(), notes: S.draft.notes, published: !!S.draft.published, eventTypes: S.draft.eventTypes || [], elements: cloneElements(els()),
       });
       S.courses = S.courses.map((c) => (c.id === saved.id ? saved : c));
       S.course = saved;
