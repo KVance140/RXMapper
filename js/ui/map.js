@@ -1,8 +1,8 @@
 // Leaflet map: satellite imagery, venue outlines, and the editable venue rectangle.
 /* global L */
-import { DEFAULT_VIEW } from '../config.js?v=202611300116';
-import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds, boundsCenter } from '../lib/geo.js?v=202611300116';
-import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611300116';
+import { DEFAULT_VIEW } from '../config.js?v=202611300148';
+import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds, boundsCenter } from '../lib/geo.js?v=202611300148';
+import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611300148';
 
 const ESRI_ATTR = 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
 
@@ -247,6 +247,12 @@ export function createMap(container, { onVenueClick } = {}) {
     showVenues,
     showSelected,
     clearSelected,
+    /** Back to the opening overview (Topeka, Lawrence, KC). */
+    home() {
+      const b = DEFAULT_VIEW.bounds;
+      if (b) map.flyToBounds([[b.south, b.west], [b.north, b.east]], { duration: 0.8 });
+      else map.flyTo([DEFAULT_VIEW.lat, DEFAULT_VIEW.lng], DEFAULT_VIEW.zoom, { duration: 0.8 });
+    },
     fitBounds(b, animate = true) {
       map.fitBounds(toLeafletBounds(b), { padding: [60, 60], maxZoom: 19, animate });
     },

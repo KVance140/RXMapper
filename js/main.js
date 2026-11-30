@@ -1,16 +1,16 @@
 // RX Mapper app controller: state, sidebar, venue panel, modes, and edit/view toggle.
-import { createStore } from './store/store.js?v=202611300116';
-import { createMap } from './ui/map.js?v=202611300116';
-import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300116';
-import { openAdminModal } from './ui/admin.js?v=202611300116';
-import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300116';
-import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300116';
-import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300116';
-import { createCourseMode } from './course/course-mode.js?v=202611300116';
-import { createExportMode } from './export/export-mode.js?v=202611300116';
-import { regionPicker, eventTypeChecks, tagPills, regionTag } from './ui/tags.js?v=202611300116';
-import { REGIONS, STATES, regionsInState, regionLabel, EVENT_TYPES } from './lib/regions.js?v=202611300116';
-import { createSimMode } from './sim/sim-mode.js?v=202611300116';
+import { createStore } from './store/store.js?v=202611300148';
+import { createMap } from './ui/map.js?v=202611300148';
+import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300148';
+import { openAdminModal } from './ui/admin.js?v=202611300148';
+import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300148';
+import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300148';
+import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300148';
+import { createCourseMode } from './course/course-mode.js?v=202611300148';
+import { createExportMode } from './export/export-mode.js?v=202611300148';
+import { regionPicker, eventTypeChecks, tagPills, regionTag } from './ui/tags.js?v=202611300148';
+import { REGIONS, STATES, regionsInState, regionLabel, EVENT_TYPES } from './lib/regions.js?v=202611300148';
+import { createSimMode } from './sim/sim-mode.js?v=202611300148';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
@@ -189,6 +189,12 @@ function discardDraft() {
 
 // ---------- Top bar ----------
 function wireTopbar() {
+  const brand = document.querySelector('.brand');
+  brand.setAttribute('role', 'button');
+  brand.setAttribute('tabindex', '0');
+  brand.title = 'Back to the start';
+  brand.addEventListener('click', goHome);
+  brand.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); } });
   $('mode-tabs').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-mode]');
     if (btn) requestMode(btn.dataset.mode);
@@ -218,6 +224,22 @@ function wireTopbar() {
 }
 
 /** Switch modes after the user confirms (and resolves unsaved changes). */
+// Logo click: back to the opening overview with nothing selected.
+async function goHome() {
+  const ok = await confirmDialog({
+    title: 'Go back to the start?',
+    message: `You're leaving ${state.mode === 'location' && state.draft ? (state.draft.name || 'this venue') : MODES[state.mode].label}. The map returns to the overview with no venue selected.`,
+    confirmText: 'Go to start',
+  });
+  if (!ok) return;
+  if (!(await resolveUnsaved())) return;
+  if (state.mode !== 'location') setMode('location');
+  state.search = '';
+  clearSelection();
+  $('sidebar').classList.remove('open');
+  map.home();
+}
+
 async function requestMode(target, opts = {}) {
   if (target === state.mode) return;
   const ok = await confirmDialog({

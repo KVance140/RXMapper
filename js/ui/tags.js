@@ -1,6 +1,6 @@
 // Shared UI for SCCA region and event-type tags.
-import { el } from '../lib/dom.js?v=202611300116';
-import { STATES, REGIONS, regionsInState, statesOfRegion, regionShort, regionLabel, EVENT_TYPES, eventLabel } from '../lib/regions.js?v=202611300116';
+import { el } from '../lib/dom.js?v=202611300148';
+import { STATES, REGIONS, regionsInState, statesOfRegion, regionShort, regionLabel, EVENT_TYPES, eventLabel } from '../lib/regions.js?v=202611300148';
 
 /**
  * Two dropdowns: state, then the SCCA regions in that state.
