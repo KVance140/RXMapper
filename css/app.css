@@ -342,3 +342,11 @@ label.export-check { display: flex; padding: 3px 0; font-size: 13px; }
 .sim-table td, .sim-table th { font-variant-numeric: tabular-nums; }
 .sim-table tr.mine td { background: rgba(242,107,29,.12); font-weight: 600; }
 #sim-clock { font-variant-numeric: tabular-nums; }
+
+/* Venue pins (zoomed-out overview) */
+.venue-pin-wrap { background: none; border: 0; }
+.venue-pin { position: absolute; left: 0; top: 0; transform: translate(-7px, -7px); display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+.venue-pin .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.6); box-sizing: border-box; flex: none; }
+.venue-pin .name { font: 600 13px/1.2 Inter, system-ui, sans-serif; color: #fff; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 4px #000; }
+.venue-pin.sel .dot { width: 18px; height: 18px; border-width: 3px; }
+.venue-pin:hover .name { text-decoration: underline; }

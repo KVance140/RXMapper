@@ -1,14 +1,14 @@
 // RX Mapper app controller: state, sidebar, venue panel, modes, and edit/view toggle.
-import { createStore } from './store/store.js?v=202611300016';
-import { createMap } from './ui/map.js?v=202611300016';
-import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300016';
-import { openAdminModal } from './ui/admin.js?v=202611300016';
-import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300016';
-import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300016';
-import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300016';
-import { createCourseMode } from './course/course-mode.js?v=202611300016';
-import { createExportMode } from './export/export-mode.js?v=202611300016';
-import { createSimMode } from './sim/sim-mode.js?v=202611300016';
+import { createStore } from './store/store.js?v=202611300037';
+import { createMap } from './ui/map.js?v=202611300037';
+import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300037';
+import { openAdminModal } from './ui/admin.js?v=202611300037';
+import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300037';
+import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300037';
+import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300037';
+import { createCourseMode } from './course/course-mode.js?v=202611300037';
+import { createExportMode } from './export/export-mode.js?v=202611300037';
+import { createSimMode } from './sim/sim-mode.js?v=202611300037';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
@@ -428,7 +428,12 @@ function renderVenueList(list) {
 
 // ---------- Selection ----------
 async function selectVenue(id, { skipUnsavedCheck = false } = {}) {
-  if (id === state.selectedId && !state.isNew) return;
+  if (id === state.selectedId && !state.isNew) {
+    // Already open: just bring it back into view (for example from a zoomed-out pin).
+    const open = selectedVenue();
+    if (open?.bounds) map.fitBounds(open.bounds);
+    return;
+  }
   if (!skipUnsavedCheck && !(await resolveUnsaved())) return;
   let venue = state.venues.find((v) => v.id === id);
   if (!venue) {

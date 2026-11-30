@@ -1,8 +1,8 @@
 // Leaflet map: satellite imagery, venue outlines, and the editable venue rectangle.
 /* global L */
-import { DEFAULT_VIEW } from '../config.js?v=202611300016';
-import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds } from '../lib/geo.js?v=202611300016';
-import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611300016';
+import { DEFAULT_VIEW } from '../config.js?v=202611300037';
+import { toLeafletBounds, fromLeafletBounds, boundsSize, normalizeBounds, boundsCenter } from '../lib/geo.js?v=202611300037';
+import { getUnits, onUnitsChange, formatLength } from '../lib/units.js?v=202611300037';
 
 const ESRI_ATTR = 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
 
@@ -89,8 +89,26 @@ export function createMap(container, { onVenueClick } = {}) {
 
   // ----- Venue outlines -----
   const venueLayer = L.layerGroup().addTo(map);
+  // Named pins for every venue, shown when zoomed out so all sites can be found at a glance.
+  const pinLayer = L.layerGroup();
+  let locationVisible = true;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function syncPins() { setLayer(pinLayer, locationVisible && map.getZoom() <= OVERVIEW_ZOOM); }
+  map.on('zoomend', syncPins);
   function showVenues(venues, selectedId) {
     venueLayer.clearLayers();
+    pinLayer.clearLayers();
+    for (const v of venues) {
+      if (!v.bounds) continue;
+      const c = boundsCenter(v.bounds);
+      const sel = v.id === selectedId;
+      L.marker(c, {
+        icon: L.divIcon({ className: 'venue-pin-wrap', html: `<div class="venue-pin${sel ? ' sel' : ''}"><span class="dot"></span><span class="name">${esc(v.name || 'Untitled venue')}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] }),
+        zIndexOffset: sel ? 1000 : 0,
+        title: v.name || 'Untitled venue',
+      }).on('click', () => { onVenueClick?.(v.id); }).addTo(pinLayer);
+    }
+    syncPins();
     for (const v of venues) {
       if (!v.bounds || v.id === selectedId) continue;
       const rect = L.rectangle(toLeafletBounds(v.bounds), {
@@ -223,6 +241,8 @@ export function createMap(container, { onVenueClick } = {}) {
         if (on && !map.hasLayer(l)) l.addTo(map);
         if (!on && map.hasLayer(l)) map.removeLayer(l);
       }
+      locationVisible = on;
+      syncPins();
     },
     showVenues,
     showSelected,
