@@ -1,16 +1,16 @@
 // RX Mapper app controller: state, sidebar, venue panel, modes, and edit/view toggle.
-import { createStore } from './store/store.js?v=202611300148';
-import { createMap } from './ui/map.js?v=202611300148';
-import { renderUserArea, openAuthModal } from './ui/auth.js?v=202611300148';
-import { openAdminModal } from './ui/admin.js?v=202611300148';
-import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202611300148';
-import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202611300148';
-import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202611300148';
-import { createCourseMode } from './course/course-mode.js?v=202611300148';
-import { createExportMode } from './export/export-mode.js?v=202611300148';
-import { regionPicker, eventTypeChecks, tagPills, regionTag } from './ui/tags.js?v=202611300148';
-import { REGIONS, STATES, regionsInState, regionLabel, EVENT_TYPES } from './lib/regions.js?v=202611300148';
-import { createSimMode } from './sim/sim-mode.js?v=202611300148';
+import { createStore } from './store/store.js?v=202612161518';
+import { createMap } from './ui/map.js?v=202612161518';
+import { renderUserArea, openAuthModal } from './ui/auth.js?v=202612161518';
+import { openAdminModal } from './ui/admin.js?v=202612161518';
+import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202612161518';
+import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202612161518';
+import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202612161518';
+import { createCourseMode } from './course/course-mode.js?v=202612161518';
+import { createExportMode } from './export/export-mode.js?v=202612161518';
+import { regionPicker, eventTypeChecks, tagPills, regionTag } from './ui/tags.js?v=202612161518';
+import { REGIONS, STATES, regionsInState, regionLabel, EVENT_TYPES } from './lib/regions.js?v=202612161518';
+import { createSimMode } from './sim/sim-mode.js?v=202612161518';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
@@ -47,6 +47,10 @@ const $ = (id) => document.getElementById(id);
 const isApproved = () => state.user?.status === 'approved';
 const isAdmin = () => isApproved() && state.user?.role === 'admin';
 const canEditVenue = (v) => !!v && isApproved() && (isAdmin() || v.ownerId === state.user.uid);
+// Any approved member can add their own course to a published venue (or one they own).
+const canAddCourse = (v) => !!v && isApproved() && (isAdmin() || v.published || v.ownerId === state.user.uid);
+const canEditCourse = (c) => !!c && isApproved() && (isAdmin() || c.ownerId === state.user.uid);
+const canDeleteCourse = (c, v) => canEditCourse(c) || canEditVenue(v);
 const selectedVenue = () => state.venues.find((v) => v.id === state.selectedId) || null;
 const editingNow = () => state.editMode && (state.isNew || canEditVenue(selectedVenue()));
 
@@ -68,6 +72,7 @@ async function boot() {
       requestMode: (mode, opts) => requestMode(mode, opts),
       askUnsaved,
       onCourseChange: (courseId) => setHash(state.selectedId, courseId),
+      canAddCourse, canEditCourse, canDeleteCourse,
     },
   });
   exportMode = createExportMode({
@@ -833,12 +838,12 @@ function renderCourses() {
   const sec = document.getElementById('courses-section');
   if (!sec) return;
   const venue = selectedVenue();
-  const editing = editingNow();
+  const canAdd = state.editMode && !state.isNew && canAddCourse(venue);
   clear(sec);
   sec.append(el('h3', {}, `Courses (${state.courses.length})`,
-    editing ? el('button', { class: 'btn btn-small', onclick: addCourse }, '+ Add course') : null));
+    canAdd ? el('button', { class: 'btn btn-small', onclick: addCourse }, '+ Add course') : null));
   if (!state.courses.length) {
-    sec.append(el('p', { class: 'faint', style: 'margin:0' }, editing ? 'No courses yet. A venue can hold as many course layouts as you like.' : 'No courses to show.'));
+    sec.append(el('p', { class: 'faint', style: 'margin:0' }, canAdd ? 'No courses yet. A venue can hold as many course layouts as you like.' : 'No courses to show.'));
     return;
   }
   const list = el('ul', { class: 'course-list' });
@@ -848,7 +853,9 @@ function renderCourses() {
   for (const c of shown) {
     const open = el('button', { class: 'btn btn-small', title: 'Open in Course Setup', onclick: () => requestMode('course', { courseId: c.id }) }, 'Open');
     const item = el('li', { class: 'course-item' }, el('span', { class: 'cname', title: c.name }, c.name,
+      c.ownerName && c.ownerId !== venue?.ownerId ? el('span', { class: 'faint owner' }, ` by ${c.ownerName}`) : null,
       c.eventTypes?.length ? el('span', { class: 'tags' }, tagPills(null, c.eventTypes)) : null));
+    const editing = state.editMode && canEditCourse(c);
     if (editing) {
       const pub = el('input', { type: 'checkbox', checked: !!c.published, disabled: !venue?.published && !c.published });
       pub.title = venue?.published ? 'Publish this course' : 'Publish the venue first';
@@ -866,11 +873,12 @@ function renderCourses() {
       );
     } else {
       item.append(c.published ? el('span', { class: 'badge badge-ok' }, 'Published') : el('span', { class: 'badge' }, 'Private'), open);
+      if (state.editMode && canDeleteCourse(c, venue)) item.append(el('button', { class: 'btn btn-small btn-danger', title: 'Delete', onclick: () => deleteCourse(c) }, 'Delete'));
     }
     list.append(item);
   }
   sec.append(list);
-  if (editing && !venue?.published) sec.append(el('p', { class: 'faint', style: 'margin:8px 0 0' }, 'Publish the venue before publishing its courses.'));
+  if (state.editMode && canEditVenue(venue) && !venue?.published) sec.append(el('p', { class: 'faint', style: 'margin:8px 0 0' }, 'Publish the venue before publishing its courses.'));
 }
 
 async function addCourse() {

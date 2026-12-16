@@ -6,7 +6,9 @@ rules_version = '2';
 // - New accounts are created as status "pending", role "user". Only an admin can approve them.
 // - Venues and courses are private to their owner until published.
 // - Published venues and courses can be viewed by anyone with the link, even signed out.
-// - Only the owner (while approved) or an admin can create, edit, or delete.
+// - Only the owner (while approved) or an admin can edit or delete a venue.
+// - Any approved member can add courses to a published venue (or their own); each course
+//   is edited only by its creator or an admin. Venue owners can delete courses at their venue.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -49,15 +51,21 @@ service cloud.firestore {
     }
 
     match /courses/{courseId} {
+      function venueOf(id) { return get(/databases/$(database)/documents/venues/$(id)).data; }
       allow read: if resource.data.published == true || ownsExisting() || isAdmin();
-      // A course belongs to the owner of its venue.
-      allow create: if (isApproved()
+      // Any approved member can add their own course to a venue they can see
+      // (a published venue, or one they own). The course belongs to its creator.
+      allow create: if isAdmin()
+        || (isApproved()
           && request.resource.data.ownerId == request.auth.uid
-          && get(/databases/$(database)/documents/venues/$(request.resource.data.venueId)).data.ownerId == request.auth.uid)
-        || isAdmin();
+          && (venueOf(request.resource.data.venueId).published == true
+              || venueOf(request.resource.data.venueId).ownerId == request.auth.uid));
+      // Only the course's creator (or an admin) edits it.
       allow update: if isAdmin()
         || (ownsExisting() && ownerUnchanged() && request.resource.data.venueId == resource.data.venueId);
-      allow delete: if isAdmin() || ownsExisting();
+      // The course's creator, the venue's owner, or an admin can delete it.
+      allow delete: if isAdmin() || ownsExisting()
+        || (isApproved() && venueOf(resource.data.venueId).ownerId == request.auth.uid);
     }
   }
 }

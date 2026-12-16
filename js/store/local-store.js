@@ -171,10 +171,11 @@ export function createLocalStore() {
 
     async createCourse(venueId, data) {
       const venue = load(K.venues)[venueId];
-      if (!venue || !canWrite(venue)) throw new Error('You do not have permission to add courses to this venue.');
+      if (!venue || !isApproved() || !(isAdmin() || venue.published || venue.ownerId === currentUid)) throw new Error('You do not have permission to add courses to this venue.');
       const courses = load(K.courses);
       const id = newId();
-      courses[id] = { elements: [], ...data, id, venueId, ownerId: venue.ownerId, published: !!data.published, createdAt: Date.now(), updatedAt: Date.now() };
+      const user = me();
+      courses[id] = { elements: [], ...data, id, venueId, ownerId: currentUid, ownerName: user.displayName || user.email, published: !!data.published, createdAt: Date.now(), updatedAt: Date.now() };
       save(K.courses, courses);
       return courses[id];
     },
@@ -192,7 +193,8 @@ export function createLocalStore() {
     async deleteCourse(id) {
       const courses = load(K.courses);
       const c = courses[id];
-      if (!c || !canWrite(c)) throw new Error('You do not have permission to delete this course.');
+      const venue = c ? load(K.venues)[c.venueId] : null;
+      if (!c || !(canWrite(c) || (venue && canWrite(venue)))) throw new Error('You do not have permission to delete this course.');
       delete courses[id];
       save(K.courses, courses);
     },

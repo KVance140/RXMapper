@@ -181,10 +181,16 @@ export async function createFirebaseStore(config) {
       const col = collection(db, 'courses');
       const q = isAdmin()
         ? query(col, where('venueId', '==', id))
-        : query(col, where('venueId', '==', id), where('ownerId', '==', uid()));
-      const courseSnap = await getDocs(q);
+        : null;
+      // Non-admins can only see published courses plus their own, so delete those.
+      const refs = new Map();
+      const snaps = q ? [await getDocs(q)] : [
+        await getDocs(query(col, where('venueId', '==', id), where('ownerId', '==', uid()))),
+        await getDocs(query(col, where('venueId', '==', id), where('published', '==', true))),
+      ];
+      snaps.forEach((s) => s.docs.forEach((d) => refs.set(d.id, d.ref)));
       const batch = writeBatch(db);
-      courseSnap.docs.forEach((d) => batch.delete(d.ref));
+      refs.forEach((ref) => batch.delete(ref));
       batch.delete(doc(db, 'venues', id));
       await batch.commit();
     }),
@@ -203,7 +209,7 @@ export async function createFirebaseStore(config) {
       if (!venueSnap.exists()) throw new Error('Venue not found.');
       const ref = doc(collection(db, 'courses'));
       const course = {
-        elements: [], ...data, venueId, ownerId: venueSnap.data().ownerId,
+        elements: [], ...data, venueId, ownerId: uid(), ownerName: profile.displayName || profile.email,
         published: !!data.published, createdAt: Date.now(), updatedAt: Date.now(),
       };
       delete course.id;

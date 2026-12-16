@@ -1,6 +1,6 @@
 // Admin: approve, deny, and manage accounts.
-import { el, clear, openModal, toast, confirmDialog, formatDate } from '../lib/dom.js?v=202611300148';
-import { regionTag } from './tags.js?v=202611300148';
+import { el, clear, openModal, toast, confirmDialog, formatDate } from '../lib/dom.js?v=202612161518';
+import { regionTag } from './tags.js?v=202612161518';
 
 export function openAdminModal(store, currentUser) {
   return openModal((close) => {

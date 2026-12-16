@@ -1,16 +1,16 @@
 // Course Setup mode: place and edit course elements on the venue.
 /* global L */
-import { eventTypeChecks, tagPills } from '../ui/tags.js?v=202611300148';
-import { el, clear, toast, confirmDialog, promptDialog } from '../lib/dom.js?v=202611300148';
-import { formatLength, formatShort, lengthUnit, toUnit, fromUnit } from '../lib/units.js?v=202611300148';
-import { toLeafletBounds, boundsCenter } from '../lib/geo.js?v=202611300148';
+import { eventTypeChecks, tagPills } from '../ui/tags.js?v=202612161518';
+import { el, clear, toast, confirmDialog, promptDialog } from '../lib/dom.js?v=202612161518';
+import { formatLength, formatShort, lengthUnit, toUnit, fromUnit } from '../lib/units.js?v=202612161518';
+import { toLeafletBounds, boundsCenter } from '../lib/geo.js?v=202612161518';
 import {
   TYPES, GROUPS, CUSTOM_COLORS, CONE_BASE, createElement, cloneElements, analyze, timingLights, newId,
   trailerLabel, migrateElements,
-} from './elements.js?v=202611300148';
+} from './elements.js?v=202612161518';
 import {
   makeFrame, dirVec, rightVec, headingOf, normHeading, boxCorners, offsetLL, projectOnPolyline, samplesAlong, metersPerPixel,
-} from './geometry.js?v=202611300148';
+} from './geometry.js?v=202612161518';
 
 const TOOLS = [
   { group: 'Course', items: [['path', 'Path']] },
@@ -64,7 +64,12 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     rubber: null,
   };
 
-  const editing = () => S.active && S.editMode && S.canEdit && !!S.draft;
+  // Permissions are per course: anyone approved can add a course to a published venue,
+  // but only a course's creator (or an admin) edits it.
+  const canAdd = () => !!S.venue && !!hooks.canAddCourse?.(S.venue);
+  const canEditThis = () => !!S.course && !!hooks.canEditCourse?.(S.course);
+  const canDeleteThis = () => !!S.course && !!hooks.canDeleteCourse?.(S.course, S.venue);
+  const editing = () => S.active && S.editMode && canEditThis() && !!S.draft;
   const els = () => S.draft?.elements || [];
   const find = (id) => els().find((e) => e.id === id);
   const selected = () => (S.selectedId ? find(S.selectedId) : null);
@@ -636,12 +641,12 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
       openCourse(target);
     });
     head.append(el('div', { class: 'row' }, sel,
-      S.editMode && S.canEdit ? el('button', { class: 'btn btn-small', title: 'New course', onclick: newCourse }, '+ New') : null));
+      S.editMode && canAdd() ? el('button', { class: 'btn btn-small', title: 'New course', onclick: newCourse }, '+ New') : null));
     sidebar.append(head);
 
     const body = el('div', { class: 'side-scroll' });
     if (!S.draft) {
-      body.append(el('p', { class: 'empty' }, S.editMode && S.canEdit ? 'Create a course to start laying it out.' : 'This venue has no courses to show.'));
+      body.append(el('p', { class: 'empty' }, S.editMode && canAdd() ? 'Create a course to start laying it out.' : 'This venue has no courses to show.'));
     } else if (editing()) {
       const tools = el('div', { class: 'toolbox' });
       tools.append(el('div', { class: 'tool-row' },
@@ -705,7 +710,7 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     panel.hidden = false;
     if (!S.draft) {
       panel.append(el('div', { class: 'panel-section' }, el('h2', { style: 'margin:0 0 8px;font-size:18px' }, 'Course Setup'),
-        el('p', { class: 'muted', style: 'margin:0' }, S.editMode && S.canEdit ? 'Click "+ New" in the left panel to create a course for this venue.' : (S.canEdit ? 'Switch to Editing to create a course.' : 'No courses are shared for this venue yet.'))));
+        el('p', { class: 'muted', style: 'margin:0' }, S.editMode && canAdd() ? 'Click "+ New" in the left panel to create a course for this venue.' : (canAdd() ? 'Switch to Editing to create a course.' : 'No courses are shared for this venue yet.'))));
       return;
     }
     const sel = selected();
@@ -836,8 +841,15 @@ export function createCourseMode({ map, store, sidebar, panel, hooks }) {
     head.append(el('div', { class: 'panel-title' }, el('h2', {}, d.name || 'Untitled course')),
       el('div', { class: 'row', style: 'margin-top:8px;justify-content:flex-start' },
         S.course?.published ? el('span', { class: 'badge badge-ok', style: 'flex:none' }, 'Published') : el('span', { class: 'badge', style: 'flex:none' }, 'Private'),
-        el('span', { class: 'faint', style: 'flex:none' }, S.venue.name)));
-    if (S.editMode && !S.canEdit) head.append(el('div', { class: 'notice notice-muted', style: 'margin:12px 0 0' }, 'Only the owner or an admin can edit this course.'));
+        el('span', { class: 'faint', style: 'flex:none' }, S.venue.name),
+        S.course?.ownerName ? el('span', { class: 'faint owner', style: 'flex:none' }, `By ${S.course.ownerName}`) : null));
+    if (S.editMode && !canEditThis()) {
+      head.append(el('div', { class: 'notice notice-muted', style: 'margin:12px 0 0' },
+        'Only the person who created this course, or an admin, can edit it.',
+        canAdd() ? ' Click "+ New" to make your own course here.' : ''));
+      if (canDeleteThis()) head.append(el('div', { class: 'panel-actions', style: 'margin-top:10px' },
+        el('button', { class: 'btn btn-small btn-danger', onclick: deleteCourse }, 'Delete course')));
+    }
     out.push(head);
 
     const details = el('div', { class: 'panel-section' }, el('h3', {}, 'Details'));
