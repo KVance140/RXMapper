@@ -1,16 +1,17 @@
 // RX Mapper app controller: state, sidebar, venue panel, modes, and edit/view toggle.
-import { createStore } from './store/store.js?v=202612161518';
-import { createMap } from './ui/map.js?v=202612161518';
-import { renderUserArea, openAuthModal } from './ui/auth.js?v=202612161518';
-import { openAdminModal } from './ui/admin.js?v=202612161518';
-import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202612161518';
-import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202612161518';
-import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202612161518';
-import { createCourseMode } from './course/course-mode.js?v=202612161518';
-import { createExportMode } from './export/export-mode.js?v=202612161518';
-import { regionPicker, eventTypeChecks, tagPills, regionTag } from './ui/tags.js?v=202612161518';
-import { REGIONS, STATES, regionsInState, regionLabel, EVENT_TYPES } from './lib/regions.js?v=202612161518';
-import { createSimMode } from './sim/sim-mode.js?v=202612161518';
+import { createStore } from './store/store.js?v=202612161641';
+import { createMap } from './ui/map.js?v=202612161641';
+import { renderUserArea, openAuthModal } from './ui/auth.js?v=202612161641';
+import { openAdminModal } from './ui/admin.js?v=202612161641';
+import { el, clear, toast, confirmDialog, promptDialog, openModal } from './lib/dom.js?v=202612161641';
+import { boundsSize, boundsCenter, findOverlaps } from './lib/geo.js?v=202612161641';
+import { getUnits, setUnits, onUnitsChange, formatLength, formatArea } from './lib/units.js?v=202612161641';
+import { createCourseMode } from './course/course-mode.js?v=202612161641';
+import { createExportMode } from './export/export-mode.js?v=202612161641';
+import { regionPicker, eventTypeChecks, tagPills, regionTag } from './ui/tags.js?v=202612161641';
+import { REGIONS, STATES, regionsInState, regionLabel, EVENT_TYPES } from './lib/regions.js?v=202612161641';
+import { createSimMode } from './sim/sim-mode.js?v=202612161641';
+import { initMobileLayout } from './ui/mobile.js?v=202612161641';
 
 const MODES = {
   location: { label: 'Location Setup', ready: true },
@@ -92,6 +93,7 @@ async function boot() {
   });
 
   wireTopbar();
+  initMobileLayout();
   wireSearch();
   onUnitsChange(() => { renderUnitsToggle(); renderPanel(); courseMode.rerender(); });
   renderUnitsToggle();

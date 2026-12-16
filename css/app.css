@@ -227,19 +227,92 @@ table.users td.actions { white-space: nowrap; text-align: right; }
 
 .only-narrow { display: none; }
 
-/* ---------- Narrow screens ---------- */
+/* ---------- Narrow screens (phones, small tablets) ---------- */
+@supports (height: 100dvh) { body { height: 100dvh; } }
+.sheet-handle, .drawer-scrim { display: none; }
+
 @media (max-width: 960px) {
   .only-narrow { display: inline-flex; }
+  .wide-only { display: none; }
   .brand span { display: none; }
-  .topbar { height: auto; flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px; }
+
+  /* Top bar: one compact row of controls, then the mode tabs. */
+  .topbar { height: auto; flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top)); }
+  .topbar-right { gap: 6px; }
   .modes { order: 3; width: 100%; }
-  .mode-tab { flex: 1; padding: 6px 4px; }
-  .seg button { padding: 5px 8px; }
-  .sidebar { position: absolute; top: 0; bottom: 0; left: 0; transform: translateX(-100%); transition: transform .2s; box-shadow: 4px 0 16px rgba(0,0,0,.4); }
-  .sidebar.open { transform: none; }
-  .panel { position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-height: 55%; border-left: 0; border-top: 1px solid var(--border); box-shadow: 0 -4px 16px rgba(0,0,0,.4); }
-  .map-search { left: 10px; top: 10px; width: calc(100% - 150px); }
+  .mode-tab { flex: 1; padding: 7px 4px; }
+  .seg button { padding: 6px 10px; }
+  .seg-small button { padding: 6px 9px; }
+  .drawer-toggle { align-items: center; gap: 6px; padding: 6px 10px 6px 8px; border: 1px solid var(--border); background: var(--surface-2); font-weight: 600; font-size: 13px; }
+  .drawer-toggle[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .user-chip .uname { display: none; }
+  .user-chip > button { padding: 3px; }
+
+  /* Local-mode banner: one line instead of three. */
+  .banner { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; padding: 4px 10px; }
+
+  /* Left sidebar becomes a drawer above everything on the map, with a dimmed backdrop. */
+  .sidebar { position: absolute; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); z-index: 1060; transform: translateX(-100%); transition: transform .2s; box-shadow: 4px 0 16px rgba(0,0,0,.4); visibility: hidden; }
+  .sidebar.open { transform: none; visibility: visible; }
+  .drawer-scrim { display: block; position: absolute; inset: 0; z-index: 1055; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .drawer-scrim.show { opacity: 1; pointer-events: auto; }
+
+  /* Right panel becomes a bottom sheet (height set by js/ui/mobile.js). */
+  .panel {
+    position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: 128px; max-height: calc(100% - 8px);
+    border-left: 0; border-top: 1px solid var(--border); border-radius: 14px 14px 0 0;
+    box-shadow: 0 -6px 20px rgba(0,0,0,.45); overscroll-behavior: contain;
+    transition: height .22s ease; padding-bottom: env(safe-area-inset-bottom);
+  }
+  .panel.no-anim { transition: none; }
+  .panel[data-sheet="peek"] { overflow: hidden; }
+  .sheet-handle {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; position: sticky; top: 0; z-index: 5;
+    width: 100%; border: 0; padding: 7px 0 5px; background: var(--surface); cursor: grab; touch-action: none;
+    border-radius: 14px 14px 0 0;
+  }
+  .sheet-handle .grip { width: 40px; height: 5px; border-radius: 3px; background: var(--surface-3); }
+  .sheet-handle:hover .grip, .sheet-handle:focus-visible .grip { background: var(--accent); }
+  .sheet-handle .sheet-hint { font-size: 11px; color: var(--text-faint); font-weight: 500; line-height: 1; }
+  .sheet-handle:focus-visible { outline: none; }
+  .sheet-handle.dirty .sheet-hint { color: var(--accent); font-weight: 600; }
+  .sheet-handle.dirty .grip { background: var(--accent); }
+  .panel .panel-section:first-of-type { padding-top: 6px; }
+  .panel-title h2 { font-size: 17px; }
+
+  /* Map controls and hints sit above the sheet instead of under it. */
+  .map-wrap .leaflet-bottom { bottom: var(--sheet-h, 0px); transition: bottom .22s ease; }
+  .tool-hint { bottom: calc(var(--sheet-h, 0px) + 44px); }
+  #toast-root { bottom: calc(var(--sheet-h, 0px) + 16px); }
+  .map-search { left: 10px; top: 10px; width: calc(100% - 140px); }
+  .map-search .btn { padding: 4px 12px; }
+  .map-ctl button { padding: 7px 9px; }
+  .map-wrap .leaflet-control-attribution { max-width: calc(100vw - 150px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
+  .map-wrap .leaflet-control-attribution:active, .map-wrap .leaflet-control-attribution:focus-within { white-space: normal; }
+
+  /* Inputs at 16px stop iPhones from zooming the page when a field is tapped. */
+  input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="search"], input[type="number"], textarea, select { font-size: 16px; }
+
+  /* Bigger touch targets in lists and tools. */
+  .tool { padding: 10px 8px; }
+  .tool-row .icon-btn { padding: 9px; }
+  .venue-item { padding: 12px 10px; }
+  .tabs button { padding: 8px 0; }
+  .btn { padding: 9px 14px; }
+  .btn-small { padding: 6px 12px; }
+  .modal-foot { flex-wrap: wrap; }
+  .modal-foot .btn { flex: 1; }
+}
+
+/* Touch screens: keyboard shortcuts don't apply. */
+@media (pointer: coarse) { .panel-section:has(> .shortcuts) { display: none; } }
+
+/* Very small phones (iPhone SE, small Android). */
+@media (max-width: 380px) {
+  #sidebar-toggle-label { display: none; }
+  .drawer-toggle { padding: 6px; }
+  .topbar { gap: 6px 6px; }
+  .seg button { padding: 6px 8px; }
 }
 
 /* ---------- Course Setup ---------- */
