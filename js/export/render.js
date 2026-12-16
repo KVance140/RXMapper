@@ -1,9 +1,9 @@
 // Export renderer: draws satellite tiles, course elements, and overlays onto a canvas.
 // Everything is drawn from data (not screenshotted), so output is sharp at any size.
-import { REGIONS, regionLabel, eventLabel } from '../lib/regions.js?v=202612161518';
-import { CONE_BASE, TYPES, analyze, timingLights, trailerLabel } from '../course/elements.js?v=202612161518';
-import { boxCorners, offsetLL, samplesAlong } from '../course/geometry.js?v=202612161518';
-import { getUnits, formatLength } from '../lib/units.js?v=202612161518';
+import { REGIONS, regionLabel, eventLabel } from '../lib/regions.js?v=202612161641';
+import { CONE_BASE, TYPES, analyze, timingLights, trailerLabel } from '../course/elements.js?v=202612161641';
+import { boxCorners, offsetLL, samplesAlong } from '../course/geometry.js?v=202612161641';
+import { getUnits, formatLength } from '../lib/units.js?v=202612161641';
 
 const TILE = 256;
 const IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile';
